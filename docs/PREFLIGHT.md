@@ -58,9 +58,9 @@ Ran pdfplumber 0.11.9, PyMuPDF 1.27.2, and Docling 2.93.0 on the 5 Tier-A TED PD
 
 Decide between Cloud Run, Railway, Render, Fly.io, or explicitly defer with a written reason. The choice affects Dockerfile shape, secret handling, and how `docker-compose.yml` mirrors production.
 
-## 6. Lock model provider for first adapter
+## 6. Lock model provider for first adapter ✓ done
 
-Claude or OpenAI. Either is fine; the interface matters more than the choice. Record the reasoning in `DECISIONS.md`.
+MVP ships two adapters: `FakeProvider` (default for tests / CI / no-key demos) and `GeminiProvider` (single paid provider). No second paid provider until a specific reason justifies it. Decision and rationale in `DECISIONS.md` (session-10 entry).
 
 ## Exit criteria
 
