@@ -54,9 +54,9 @@ Do not copy the schema sketch from the brief verbatim. The brief lists candidate
 
 Ran pdfplumber 0.11.9, PyMuPDF 1.27.2, and Docling 2.93.0 on the 5 Tier-A TED PDFs using the eForms XML as the comparison oracle. Results in `docs/PARSER_BAKEOFF.md`; decision recorded in `DECISIONS.md` (PyMuPDF + cleanup layer as workhorse; Docling deferred to Tier-B fallback).
 
-## 5. Lock deployment target
+## 5. Lock deployment target ✓ done
 
-Decide between Cloud Run, Railway, Render, Fly.io, or explicitly defer with a written reason. The choice affects Dockerfile shape, secret handling, and how `docker-compose.yml` mirrors production.
+Resolved as local Docker Compose first. Live deployment is deferred until the local API + UI demo works. Later preference is Railway/Render for portfolio speed, or Cloud Run if the Vertex/GCP data-sensitivity story becomes central. Decision and rationale in `DECISIONS.md` (session-11 entry).
 
 ## 6. Lock model provider for first adapter ✓ done
 
@@ -75,4 +75,4 @@ Phase -1 is complete when:
 
 Tier B (1–2 SIMAP Ausschreibungsunterlagen with per-tender consent) is **not** a Phase -1 exit criterion — it is a Phase-1/2 task triggered only once the Tier-A workflow runs.
 
-Only then start Phase 0 (skeleton).
+Phase -1 is complete. Phase 0 local skeleton began after these decisions were locked.

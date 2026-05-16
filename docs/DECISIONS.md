@@ -2,6 +2,16 @@
 
 Architecture and tooling decisions, with the reasoning recorded at the time. New entries go on top.
 
+## 2026-05-16 (session 11): Phase 0 = local Docker skeleton first; live deploy deferred; no auth
+
+Phase 0 closes the remaining deployment decision as **local Docker Compose first**. A public live URL is deferred until the local API and UI demo work. Later deployment preference is Railway or Render for a fast portfolio link; Cloud Run remains the enterprise/GCP option if the Vertex AI story becomes central.
+
+Demo auth is **none** for the MVP. The app uses static demo operator metadata in future audit events instead of login. User management does not prove the core workflow and would distract from parser, eval, review, and action reliability.
+
+Phase 0 scope is intentionally a skeleton: FastAPI shell, Vite React shell, Docker Compose, health endpoint, sample run endpoint, FakeProvider default, and no extraction / LangGraph / Gemini / production parser implementation yet.
+
+Why: this keeps the project runnable and reviewable without secrets, while preserving the vertical-first plan. Docker portability avoids premature deployment-specific choices before the product surface exists.
+
 ## 2026-05-16 (session 10): MVP uses one paid model provider — Gemini. FakeProvider for tests / no-key demos. No second paid vendor until justified
 
 Provider strategy is one real model plus one always-available fake:
@@ -70,7 +80,7 @@ Why: portability of the demo (reviewer can run end-to-end against `FakeProvider`
 ## Open decisions (to resolve before Phase 0 closes)
 
 - ~~**PDF parser**: pdfplumber vs PyMuPDF vs Docling.~~ **Resolved 2026-05-16**: PyMuPDF + cleanup layer; Docling as Tier-B fallback. See entry above and `PARSER_BAKEOFF.md`.
-- **Initial deployment target**: Cloud Run vs Railway vs Render vs Fly.io vs deferred. Decide before Docker Compose is finalized.
+- ~~**Initial deployment target**: Cloud Run vs Railway vs Render vs Fly.io vs deferred.~~ **Resolved 2026-05-16**: local Docker Compose first; live deploy deferred until local API + UI work.
 - **Frontend scaffolding**: Vite + React + TS is the working choice over Next.js, since the app is a console with no SSR/SEO needs. Confirm during Phase 0.
 - ~~**Model provider for first adapter**: Claude vs OpenAI.~~ **Resolved 2026-05-16**: Gemini as the single paid provider for the MVP; FakeProvider always available; second paid provider deferred until justified. See entry above.
-- **Auth for the demo**: none vs a single hardcoded operator. Probably none; revisit if multi-reviewer flows are added.
+- ~~**Auth for the demo**: none vs a single hardcoded operator.~~ **Resolved 2026-05-16**: no auth for MVP; static demo operator metadata.

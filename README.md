@@ -15,7 +15,7 @@ Two verticals share one engine:
 
 ## Status
 
-Phase -1 (preflight). Repo scaffolded; no code yet. See `docs/DECISIONS.md` for locked choices and `docs/PREFLIGHT.md` for the open items that must be settled before Phase 0.
+Phase 0 local skeleton. The backend and frontend shells exist, run locally, and use a FakeProvider by default. No extraction, LangGraph workflow, Gemini calls, auth, or production parser implementation yet.
 
 ## What this project proves
 
@@ -30,15 +30,43 @@ Phase -1 (preflight). Repo scaffolded; no code yet. See `docs/DECISIONS.md` for 
 
 ```
 agentic-document-workbench/
-  backend/        # FastAPI + LangGraph + Pydantic (not yet scaffolded)
-  frontend/       # Vite React + Tailwind + shadcn (not yet scaffolded)
+  backend/        # FastAPI + Pydantic shell
+  frontend/       # Vite React + Tailwind operator-console shell
   data/
     samples/      # real-world documents for the parser bake-off
     gold/         # curated gold labels for evals
   docs/
     DECISIONS.md
     PREFLIGHT.md
-  docker-compose.yml   (not yet)
+  docker-compose.yml
+```
+
+## Quickstart
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Then open:
+
+- API health: `http://localhost:8000/health`
+- UI shell: `http://localhost:5173`
+
+No real model key is required. Phase 0 uses `MODEL_PROVIDER=fake`; Gemini is the first real paid provider later.
+
+Local checks:
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest
+
+cd ../frontend
+pnpm install
+pnpm typecheck
+pnpm test
 ```
 
 ## References
