@@ -27,6 +27,15 @@ class FakeProvider:
     name = "fake"
 
     async def generate_structured(self, request: ModelRequest) -> ModelResponse:
+        if request.schema_name == "procurement.notice.v1":
+            from app.domains.procurement.fixtures import build_ted_143002_notice_payload
+
+            return ModelResponse(
+                provider=self.name,
+                content="Deterministic fake extraction for TED 143002-2026.",
+                structured=build_ted_143002_notice_payload(),
+            )
+
         return ModelResponse(
             provider=self.name,
             content="Deterministic fake response for Phase 0.",
@@ -43,4 +52,3 @@ def get_model_provider(provider_name: str) -> ModelProvider:
         msg = "Only FakeProvider is wired in Phase 0."
         raise ValueError(msg)
     return FakeProvider()
-

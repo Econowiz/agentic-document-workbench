@@ -1,18 +1,22 @@
 import {
   Activity,
   AlertTriangle,
+  Braces,
   CheckCircle2,
   ClipboardCheck,
   Database,
   FileText,
   Gauge,
   GitBranch,
+  Layers3,
   ListChecks,
   Lock,
   PanelLeft,
   Play,
+  SearchCheck,
   ShieldCheck,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -23,6 +27,39 @@ type Health = {
   model_provider: string;
 };
 
+type WorkflowState = "complete" | "active" | "pending" | "blocked";
+
+type WorkflowStep = {
+  id: string;
+  label: string;
+  state: WorkflowState;
+};
+
+type Lot = {
+  id: string;
+  title: Record<string, string>;
+  main_cpv: string;
+  submission_deadline_date: string;
+  submission_deadline_time: string;
+  document_access_restricted: boolean;
+  document_access_url: string;
+};
+
+type EvidenceSnippet = {
+  id: string;
+  label: string;
+  page: number | null;
+  text: string;
+};
+
+type AuditEvent = {
+  id: string;
+  occurred_at: string;
+  actor: string;
+  event_type: string;
+  message: string;
+};
+
 type DemoRun = {
   id: string;
   domain: "procurement" | "legal";
@@ -31,9 +68,40 @@ type DemoRun = {
   current_step: string;
   document_title: string;
   operator_name: string;
+  document: {
+    publication_number: string;
+    title: string;
+    source_path: string;
+    source_available: boolean;
+    parser: string;
+    page_count: number | null;
+    lot_count: number;
+  };
+  workflow_steps: WorkflowStep[];
+  extracted_notice: {
+    buyer: { name: string; city: string; is_utility: boolean };
+    project: {
+      title: Record<string, string>;
+      contract_nature: string;
+      procedure_type: string;
+      main_cpv: string;
+    };
+    lots: Lot[];
+    validation: {
+      schema_name: string;
+      schema_valid: boolean;
+      provider: string;
+      parser: string;
+      source_available: boolean;
+      pdf_page_count: number | null;
+    };
+  };
+  evidence: EvidenceSnippet[];
+  audit_events: AuditEvent[];
+  action_payload: Record<string, unknown> | null;
 };
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
 
 const navItems = [
   { label: "Workbench", icon: PanelLeft, active: true },
@@ -42,13 +110,13 @@ const navItems = [
   { label: "Audit", icon: ClipboardCheck, active: false },
 ];
 
-const workflowSteps = [
-  { label: "Ingest", state: "complete" },
-  { label: "Parse", state: "active" },
-  { label: "Validate", state: "pending" },
-  { label: "Review", state: "pending" },
-  { label: "Action", state: "pending" },
-  { label: "Audit", state: "pending" },
+const fallbackWorkflowSteps: WorkflowStep[] = [
+  { id: "uploaded", label: "Uploaded", state: "pending" },
+  { id: "parsed", label: "Parsed", state: "pending" },
+  { id: "normalized", label: "Normalized", state: "pending" },
+  { id: "validated", label: "Validated", state: "pending" },
+  { id: "review", label: "Review", state: "pending" },
+  { id: "action", label: "Action", state: "pending" },
 ];
 
 export function App() {
@@ -97,6 +165,11 @@ export function App() {
     return "API online";
   }, [apiError, health]);
 
+  const workflowSteps = run?.workflow_steps ?? fallbackWorkflowSteps;
+  const lots = run?.extracted_notice?.lots ?? [];
+  const validation = run?.extracted_notice?.validation;
+  const firstEvidence = run?.evidence?.[0];
+
   return (
     <main className="min-h-screen bg-canvas text-ink">
       <div className="grid min-h-screen grid-cols-1 xl:grid-cols-[248px_1fr]">
@@ -107,7 +180,7 @@ export function App() {
             </div>
             <div>
               <h1 className="text-sm font-semibold">Agentic Workbench</h1>
-              <p className="text-xs text-muted">Phase 0 skeleton</p>
+              <p className="text-xs text-muted">Vertical 1</p>
             </div>
           </div>
           <nav className="space-y-1" aria-label="Primary">
@@ -129,7 +202,7 @@ export function App() {
           <div className="mt-8 rounded-md border border-line bg-[#fbfcfe] p-3">
             <p className="text-xs font-medium text-ink">Provider</p>
             <p className="mt-1 text-xs text-muted">
-              {health?.model_provider ?? "fake"} for no-key demos
+              {validation?.provider ?? health?.model_provider ?? "fake"} deterministic
             </p>
           </div>
         </aside>
@@ -140,7 +213,7 @@ export function App() {
               <p className="text-xs font-medium uppercase tracking-wide text-muted">
                 Procurement Workbench
               </p>
-              <h2 className="text-lg font-semibold">Document-to-action run shell</h2>
+              <h2 className="text-lg font-semibold">TED multi-lot review run</h2>
             </div>
             <div className="flex items-center gap-3">
               <div className="flex rounded-md border border-line bg-[#f7f9fc] p-1">
@@ -155,93 +228,110 @@ export function App() {
             </div>
           </header>
 
-          <div className="grid flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[300px_1fr] 2xl:grid-cols-[300px_1fr_340px]">
+          <div className="grid flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[320px_1fr] 2xl:grid-cols-[320px_1fr_360px]">
             <Panel title="Document" icon={FileText}>
-              <div className="rounded-md border border-dashed border-line bg-[#f8fafc] p-4">
-                <p className="text-sm font-medium">
+              <div className="rounded-md border border-line bg-[#f8fafc] p-4">
+                <p className="text-sm font-semibold">
                   {run?.document_title ?? "Loading sample run"}
                 </p>
                 <p className="mt-2 text-sm leading-6 text-muted">
-                  Tier-A TED notice placeholder. Real parsing and extraction begin in the next slice.
+                  {run?.extracted_notice?.buyer.name ?? "Swissgrid AG - Engineering & Construction"}
                 </p>
               </div>
               <dl className="mt-4 space-y-3 text-sm">
-                <Meta label="Domain" value={run?.domain ?? "procurement"} />
-                <Meta label="Status" value={run?.status ?? "checking"} />
-                <Meta label="Operator" value={run?.operator_name ?? "Demo Operator"} />
+                <Meta label="Publication" value={run?.document?.publication_number ?? "143002-2026"} />
+                <Meta label="Parser" value={run?.document?.parser ?? "pymupdf+cleanup"} />
+                <Meta label="Pages" value={formatNullable(run?.document?.page_count)} />
+                <Meta label="Source" value={run?.document?.source_available ? "local PDF" : "fixture"} />
+                <Meta label="Lots" value={`${run?.document?.lot_count ?? (lots.length || 3)}`} />
               </dl>
             </Panel>
 
             <Panel title="Workflow Graph" icon={GitBranch}>
-              <div className="grid grid-cols-6 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
                 {workflowSteps.map((step) => (
-                  <WorkflowNode key={step.label} label={step.label} state={step.state} />
+                  <WorkflowNode key={step.id} label={step.label} state={step.state} />
                 ))}
               </div>
               <div className="mt-5 rounded-md border border-line bg-[#fbfcfe] p-4">
                 <div className="mb-3 flex items-center gap-2 text-sm font-medium">
                   <Play size={16} />
-                  Current step: {run?.current_step ?? "ready"}
+                  Current step: {run?.current_step ?? "loading"}
                 </div>
-                <p className="text-sm leading-6 text-muted">
-                  Phase 0 stops at the shell: no extraction, no LangGraph execution, no Gemini calls.
-                  The next slice wires a deterministic Tier-A run against the TED sample set.
-                </p>
+                <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
+                  <Metric label="Schema" value={validation?.schema_valid ? "valid" : "pending"} />
+                  <Metric label="Notice type" value={run?.extracted_notice?.project.procedure_type ?? "open"} />
+                  <Metric label="Main CPV" value={run?.extracted_notice?.project.main_cpv ?? "45232210"} />
+                </div>
               </div>
-              <div className="mt-5 grid grid-cols-3 gap-3">
-                <Metric label="Schema" value="pending" />
-                <Metric label="Trace" value="not wired" />
-                <Metric label="Eval" value="not run" />
-              </div>
+              {firstEvidence ? (
+                <div className="mt-5 rounded-md border border-line bg-[#fbfcfe] p-4 text-sm">
+                  <div className="mb-2 flex items-center gap-2 font-medium">
+                    <SearchCheck size={16} />
+                    {firstEvidence.label}
+                  </div>
+                  <p className="leading-6 text-muted">{firstEvidence.text}</p>
+                </div>
+              ) : null}
             </Panel>
 
             <div className="lg:col-span-2 2xl:col-span-1">
               <Panel title="Review & Action" icon={ShieldCheck}>
-              <div className="space-y-3">
-                <ReviewItem
-                  icon={CheckCircle2}
-                  label="API shell"
-                  tone="success"
-                  value={health?.status === "ok" ? "ready" : "checking"}
-                />
-                <ReviewItem
-                  icon={Database}
-                  label="Persistence"
-                  tone="neutral"
-                  value="Docker service only"
-                />
-                <ReviewItem
-                  icon={Lock}
-                  label="Authorization"
-                  tone="neutral"
-                  value="static demo metadata"
-                />
-                <ReviewItem
-                  icon={AlertTriangle}
-                  label="Extraction"
-                  tone="warning"
-                  value="out of scope"
-                />
-              </div>
-              <button className="mt-5 w-full rounded-md bg-ink px-4 py-2.5 text-sm font-medium text-white" type="button">
-                Approve action disabled
-              </button>
+                <div className="space-y-3">
+                  <ReviewItem
+                    icon={CheckCircle2}
+                    label="Schema"
+                    tone={validation?.schema_valid ? "success" : "neutral"}
+                    value={validation?.schema_valid ? "valid" : "pending"}
+                  />
+                  <ReviewItem
+                    icon={Braces}
+                    label="Provider"
+                    tone="success"
+                    value={validation?.provider ?? "fake"}
+                  />
+                  <ReviewItem
+                    icon={Layers3}
+                    label="Extraction"
+                    tone="success"
+                    value={`${lots.length || 3} lots`}
+                  />
+                  <ReviewItem
+                    icon={Database}
+                    label="Persistence"
+                    tone="neutral"
+                    value="in memory"
+                  />
+                  <ReviewItem
+                    icon={Lock}
+                    label="Action"
+                    tone="warning"
+                    value={run?.action_payload ? "ready" : "disabled"}
+                  />
+                </div>
+                <button className="mt-5 w-full rounded-md bg-ink px-4 py-2.5 text-sm font-medium text-white" disabled type="button">
+                  Approve action disabled
+                </button>
               </Panel>
             </div>
           </div>
 
           <footer className="border-t border-line bg-panel px-6 py-3">
             <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2 xl:grid-cols-4">
-              <BottomTab label="Extracted JSON" value="empty" />
-              <BottomTab label="Evidence" value="not wired" />
-              <BottomTab label="API Payload" value="disabled" />
-              <BottomTab label="Audit Events" value="static operator" />
+              <BottomTab label="Extracted JSON" value={`${lots.length || 3} lots`} />
+              <BottomTab label="Evidence" value={`${run?.evidence?.length ?? 0} snippets`} />
+              <BottomTab label="API Payload" value={run?.action_payload ? "ready" : "disabled"} />
+              <BottomTab label="Audit Events" value={`${run?.audit_events?.length ?? 0} events`} />
             </div>
           </footer>
         </section>
       </div>
     </main>
   );
+}
+
+function formatNullable(value: number | null | undefined) {
+  return value == null ? "not loaded" : `${value}`;
 }
 
 function StatusPill({ error, label }: { error: boolean; label: string }) {
@@ -265,7 +355,7 @@ function Panel({
   children,
 }: {
   title: string;
-  icon: typeof FileText;
+  icon: LucideIcon;
   children: ReactNode;
 }) {
   return (
@@ -283,21 +373,23 @@ function Meta({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <dt className="text-muted">{label}</dt>
-      <dd className="rounded bg-[#f6f8fb] px-2 py-1 font-medium">{value}</dd>
+      <dd className="rounded bg-[#f6f8fb] px-2 py-1 text-right font-medium">{value}</dd>
     </div>
   );
 }
 
-function WorkflowNode({ label, state }: { label: string; state: string }) {
+function WorkflowNode({ label, state }: { label: string; state: WorkflowState }) {
   const stateClass =
     state === "complete"
       ? "border-[#caead4] bg-[#f3fbf5] text-success"
       : state === "active"
         ? "border-[#bdd1ff] bg-[#eef4ff] text-accent"
-        : "border-line bg-[#f8fafc] text-muted";
+        : state === "blocked"
+          ? "border-[#ffd7bd] bg-[#fff8f2] text-warning"
+          : "border-line bg-[#f8fafc] text-muted";
 
   return (
-    <div className={`rounded-md border px-3 py-3 text-center text-xs font-medium ${stateClass}`}>
+    <div className={`min-h-20 rounded-md border px-3 py-3 text-center text-xs font-medium ${stateClass}`}>
       <ListChecks className="mx-auto mb-2" size={15} />
       {label}
     </div>
@@ -306,7 +398,7 @@ function WorkflowNode({ label, state }: { label: string; state: string }) {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-line bg-[#fbfcfe] p-3">
+    <div className="rounded-md border border-line bg-panel p-3">
       <p className="text-xs text-muted">{label}</p>
       <p className="mt-1 text-sm font-semibold">{value}</p>
     </div>
@@ -319,7 +411,7 @@ function ReviewItem({
   value,
   tone,
 }: {
-  icon: typeof CheckCircle2;
+  icon: LucideIcon;
   label: string;
   value: string;
   tone: "success" | "warning" | "neutral";
@@ -327,12 +419,12 @@ function ReviewItem({
   const color = tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-muted";
 
   return (
-    <div className="flex items-center justify-between rounded-md border border-line bg-[#fbfcfe] p-3 text-sm">
+    <div className="flex items-center justify-between gap-3 rounded-md border border-line bg-[#fbfcfe] p-3 text-sm">
       <div className="flex items-center gap-2">
         <Icon className={color} size={16} />
         <span className="font-medium">{label}</span>
       </div>
-      <span className="text-muted">{value}</span>
+      <span className="text-right text-muted">{value}</span>
     </div>
   );
 }
