@@ -50,18 +50,9 @@ Write the first Pydantic v2 schema in `docs/SCHEMA_DRAFT.md` (text form, before 
 
 Do not copy the schema sketch from the brief verbatim. The brief lists candidate fields; the real schema must match real documents.
 
-## 4. Parser bake-off
+## 4. Parser bake-off ✓ done
 
-Run pdfplumber, PyMuPDF, and Docling on the same 3-5 documents. For each parser, score:
-
-- Text fidelity (visual spot-check against the PDF).
-- Table extraction quality.
-- Reading order on multi-column pages.
-- Speed (wall-clock per document).
-- Dependency weight (install size, native deps).
-- Failure modes (silent omissions, garbled text, crashes).
-
-Output: a comparison table in `docs/PARSER_BAKEOFF.md`, then a locked choice in `DECISIONS.md`.
+Ran pdfplumber 0.11.9, PyMuPDF 1.27.2, and Docling 2.93.0 on the 5 Tier-A TED PDFs using the eForms XML as the comparison oracle. Results in `docs/PARSER_BAKEOFF.md`; decision recorded in `DECISIONS.md` (PyMuPDF + cleanup layer as workhorse; Docling deferred to Tier-B fallback).
 
 ## 5. Lock deployment target
 

@@ -2,6 +2,12 @@
 
 Architecture and tooling decisions, with the reasoning recorded at the time. New entries go on top.
 
+## 2026-05-16 (session 9): PDF parser = PyMuPDF + cleanup layer; Docling as Tier-B fallback
+
+PyMuPDF is the workhorse parser. A small explicit cleanup layer (footer strip, HTML residue strip, URL re-join) follows the extraction step. Docling is wired in later only as a fallback for scanned dossiers and complex BoM tables expected in Tier B.
+
+Why: bake-off on the 5 Tier-A TED PDFs (see `PARSER_BAKEOFF.md`) showed PyMuPDF and pdfplumber are functionally equivalent on field fidelity (5/5 buyer, 5/5 CPV, 7/7 lots, 1.00 title score) but PyMuPDF is ~20× faster warm and pulls only its own self-contained C wheel. Docling cleans page-footer noise and re-joins URLs from PDF link annotations but pulls ~1.2 GB of PyTorch + OpenCV + transformers and is ~10–20× slower per page; that cost is only worth paying when the input is scanned or carries the complex table structure we expect in SIMAP dossiers. pdfplumber matches PyMuPDF on quality but is slower and heavier — no reason to prefer it.
+
 ## 2026-05-16: Vertical-first, procurement is the anchor
 
 Build the procurement vertical end to end before extracting shared primitives. Legal vertical follows once the same patterns appear twice. No generic framework first.
@@ -40,7 +46,7 @@ Why: portability of the demo (reviewer may not have an Anthropic key), interview
 
 ## Open decisions (to resolve before Phase 0 closes)
 
-- **PDF parser**: pdfplumber vs PyMuPDF vs Docling. Decide after the bake-off on 3-5 real procurement documents. See `PREFLIGHT.md`.
+- ~~**PDF parser**: pdfplumber vs PyMuPDF vs Docling.~~ **Resolved 2026-05-16**: PyMuPDF + cleanup layer; Docling as Tier-B fallback. See entry above and `PARSER_BAKEOFF.md`.
 - **Initial deployment target**: Cloud Run vs Railway vs Render vs Fly.io vs deferred. Decide before Docker Compose is finalized.
 - **Frontend scaffolding**: Vite + React + TS is the working choice over Next.js, since the app is a console with no SSR/SEO needs. Confirm during Phase 0.
 - **Model provider for first adapter**: Claude vs OpenAI. Claude has Swiss-market relevance, OpenAI is the more universal reviewer experience.
