@@ -23,10 +23,16 @@ dist/
 .vscode/
 
 # Local data not for distribution
-data/samples/*.pdf
+data/samples/**/*.pdf
+data/samples/**/*.zip
+data/samples/**/*.docx
+data/samples/**/*.xlsx
+data/samples/ted/
+data/samples/simap/
 data/samples/private/
 !data/samples/INDEX.md
 !data/samples/INSPECTION.md
+!data/samples/.gitkeep
 
 # Langfuse / local services
 postgres-data/

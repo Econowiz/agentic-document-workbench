@@ -2,28 +2,36 @@
 
 The brief requires these items to be settled before any scaffolding begins. This file tracks them. Move items to `DECISIONS.md` once locked.
 
-## 1. Collect 3-5 real procurement documents
+## 1. Collect sample documents — Tier A first, Tier B deferred
 
-Goal: a small but realistic sample set the parser bake-off and first schema draft both depend on. Without this, every downstream choice is theoretical.
+Goal: a realistic sample set the parser bake-off and first schema draft both depend on. Two tiers, two sources (see `DATA_ACCESS.md` for the full source landscape and why we ruled out alternatives):
 
-See `DATA_ACCESS.md` for the full source landscape. Short version: notice-level structured data is free and abundant via `archiv.simap.ch`'s REST API; PDF Ausschreibungsunterlagen on the live platform require a free tenderer account; the OCDS bulk dump is a secondary cross-check (2006-2023).
+### Tier A — notice-level PDFs (unblocked, no friction)
 
-Sources, in order (probe completed 2026-05-16; archive API does not expose PDFs — see `DATA_ACCESS.md`):
+- **Source**: TED notice PDFs, Swiss-buyer filter. Direct URL `https://ted.europa.eu/en/notice/{publication-number}/pdf`. No auth, no JS, no buyer footprint.
+- **Target**: 5–10 PDFs stratified across Works / Services / Supplies, DE / FR / IT, cantonal / federal / utility buyers, single-lot / multi-lot.
+- **Ground truth**: for the same publication number, fetch the eForms XML (`/xml`) and where the notice has a corresponding `simap_id`, the archive API JSON.
+- **Redistribution**: TED notices are public EU OJ-S records, but we still keep PDFs gitignored to avoid repo bloat. Record URLs and retrieval dates in `data/samples/INDEX.md`; reviewers reproduce via the downloader script (see §1c).
 
-1. **simap.ch live platform with a free tenderer account**: Franck registers, then downloads 3-5 currently-active Ausschreibungsunterlagen by hand. Aim for variety: 1-2 construction, 1 IT/services, 1 supplies, with DE/FR (and IT if available) language mix. Files go in `data/samples/` (gitignored).
-2. **archiv.simap.ch API**: notice-level structured ground truth via `POST /search` and `GET /detail` for any pre-1 July 2024 notice. Used for the Tier-A eval set, not for PDFs.
-3. **OpenTender bulk download**: optional secondary cross-validation only.
+### Tier B — full Ausschreibungsunterlagen dossiers (deferred, gated)
 
-For each document captured, record in `data/samples/INDEX.md`:
+- **Source**: 1–2 active SIMAP tenders, picked deliberately. Requires per-tender "Interesse bekunden" click and per-file download approval.
+- **Purpose**: line-item / BoM extraction work the brief calls out — TED notices do not carry this depth.
+- **Timing**: only after the Tier-A workflow runs end-to-end. Avoid the buyer footprint until the pipeline actually needs deeper data.
 
-- filename, source URL or SIMAP project ID, retrieval date.
-- language(s).
-- page count and approximate file size.
-- layout class (text-native PDF vs scanned vs mixed).
-- presence of tables, lots, line items.
-- archive API notice ID if available (for partial ground truth on the notice-level fields).
+### 1c. Future downloader script
 
-Do not commit copyrighted material the source forbids redistributing. PDFs are gitignored by default; reference them by SIMAP project ID and store the actual files locally.
+Write `scripts/fetch_ted_samples.py` that reads a curated list of TED publication numbers from `data/samples/INDEX.md` and downloads `{pdf, xml}` for each. Lets reviewers reproduce the sample set from URLs without redistributing PDFs.
+
+### Sample metadata to record in `data/samples/INDEX.md`
+
+- TED publication number (or SIMAP project ID for Tier-B entries).
+- Source URL and retrieval date.
+- Language(s).
+- Page count and approximate file size.
+- Layout class (text-native vs scanned vs mixed).
+- Presence of tables, lots, line items.
+- For Tier A: linked archive-API notice ID where one exists, for ground-truth cross-validation.
 
 ## 2. Manual inspection notes
 
@@ -67,10 +75,13 @@ Claude or OpenAI. Either is fine; the interface matters more than the choice. Re
 
 Phase -1 is complete when:
 
-- `data/samples/` contains 3-5 real or representative procurement documents (or URLs + excerpts if redistribution is restricted).
-- `data/samples/INSPECTION.md` exists.
-- `docs/SCHEMA_DRAFT.md` exists and references specific samples.
+- `data/samples/INDEX.md` lists 5–10 Tier-A TED Swiss-notice samples (URLs + metadata; PDFs stored locally, gitignored).
+- `data/samples/INSPECTION.md` exists with manual inspection notes on Tier-A samples.
+- `docs/SCHEMA_DRAFT.md` references specific TED publication numbers (current draft is grounded in archive-API JSON; refresh once Tier-A PDFs are inspected).
 - `docs/PARSER_BAKEOFF.md` exists and a parser is locked in `DECISIONS.md`.
 - Deployment target and first model provider are locked in `DECISIONS.md`.
+- `scripts/fetch_ted_samples.py` exists so reviewers can reproduce the sample set without redistribution.
+
+Tier B (1–2 SIMAP Ausschreibungsunterlagen with per-tender consent) is **not** a Phase -1 exit criterion — it is a Phase-1/2 task triggered only once the Tier-A workflow runs.
 
 Only then start Phase 0 (skeleton).
