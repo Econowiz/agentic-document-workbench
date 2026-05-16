@@ -45,7 +45,11 @@ This is rich enough to be the entire structured target schema. The brief's candi
 
 ### Document URLs in the notice JSON
 
-The schema has an `OB00.COND.DOC.LOC.OB00.COND.DOC.SIMAP` field for SIMAP-hosted document links. It was empty for notice 1293511 (the document distribution channel was `OTHER`). Whether construction WORKS notices typically populate this needs a sample probe before the first parser bake-off.
+The schema has an `OB{NN}.COND.DOC.LOC.SIMAP` field (and a sibling `.ADDRESS` field for off-platform delivery). Both are present in the schema; both are unused in practice.
+
+**Probe result (2026-05-16)**: across 50 randomly sampled OB01 WORKS notices (Ausschreibung, construction works) drawn from 6 different result pages of the 69,464 archived OB01 WORKS notices, `DOC.SIMAP` was populated in **0 / 50** notices and `DOC.ADDRESS` in **0 / 50**. The archive's own web UI is also a JS SPA with no static PDF links, and no document-retrieval endpoint exists in the OpenAPI spec.
+
+**Conclusion**: the archive API never exposes PDF download URLs. The "SIMAP" field is a slot for the rare case where the buyer specifies an alternative URL; SIMAP's actual document distribution channel is the SIMAP UI itself, which requires a tenderer login.
 
 ## 2. simap.ch live platform (post-1 July 2024)
 
@@ -68,13 +72,4 @@ The schema has an `OB00.COND.DOC.LOC.OB00.COND.DOC.SIMAP` field for SIMAP-hosted
    - Tier A: notice-level fields (deadlines, authority, conditions, criteria, CPV) → evaluated against archive API JSON. Easy ground truth.
    - Tier B: line-item / BoM extraction from the Ausschreibungsunterlagen → curated gold subset required, as the brief anticipated.
 3. **NPK/BKP/CPV code matching** is a credible domain task with public reference data and clear correctness criteria. Strong fit for the procurement vertical's differentiator.
-4. **PDF source decision**:
-   - Option A: Franck registers a free SIMAP tenderer account and downloads 3-5 current Ausschreibungsunterlagen for parser bake-off and Tier-B gold labels. PDFs stay local (already `.gitignore`'d), repo references them by SIMAP project ID only.
-   - Option B: Pull PDFs only from notices that explicitly publish `OB00.COND.DOC.SIMAP` URLs in the archive API (if such notices exist in sufficient diversity).
-   - Probe needed to decide.
-
-## Open questions for `PREFLIGHT.md`
-
-- Are there archived WORKS notices where the `OB00.COND.DOC.LOC.SIMAP` field is populated and the linked PDF is publicly downloadable without authentication? (Needs a search-and-sample probe across `type_contract_cd_ob=WORKS`.)
-- If yes: we may not need a SIMAP account at all for the bake-off.
-- If no: Franck registers, downloads 3-5 PDFs locally.
+4. **PDF source decision (resolved 2026-05-16)**: Franck registers a free SIMAP tenderer account and downloads 3-5 current Ausschreibungsunterlagen for the parser bake-off and Tier-B gold labels. PDFs stay local (already `.gitignore`'d); the repo references them by SIMAP project ID only. The archive-PDFs-without-account route is closed — the probe confirmed the archive API never carries PDF URLs.

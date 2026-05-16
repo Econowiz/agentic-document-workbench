@@ -8,11 +8,11 @@ Goal: a small but realistic sample set the parser bake-off and first schema draf
 
 See `DATA_ACCESS.md` for the full source landscape. Short version: notice-level structured data is free and abundant via `archiv.simap.ch`'s REST API; PDF Ausschreibungsunterlagen on the live platform require a free tenderer account; the OCDS bulk dump is a secondary cross-check (2006-2023).
 
-Sources to try, in order:
+Sources, in order (probe completed 2026-05-16; archive API does not expose PDFs — see `DATA_ACCESS.md`):
 
-1. **archiv.simap.ch API probe**: search WORKS notices and inspect `OB00.COND.DOC.LOC.OB00.COND.DOC.SIMAP` to see whether the linked PDFs are publicly downloadable. If yes, use that channel and skip account creation.
-2. **simap.ch live platform**: if the archive probe doesn't yield usable PDFs, Franck registers a free tenderer account and downloads 3-5 currently-active Ausschreibungsunterlagen by hand. Aim for variety: 1-2 construction, 1 IT/services, 1 supplies, with DE/FR (and IT if available) language mix.
-3. **OpenTender bulk download**: only as a secondary cross-validation surface for notices that also appear in the archive.
+1. **simap.ch live platform with a free tenderer account**: Franck registers, then downloads 3-5 currently-active Ausschreibungsunterlagen by hand. Aim for variety: 1-2 construction, 1 IT/services, 1 supplies, with DE/FR (and IT if available) language mix. Files go in `data/samples/` (gitignored).
+2. **archiv.simap.ch API**: notice-level structured ground truth via `POST /search` and `GET /detail` for any pre-1 July 2024 notice. Used for the Tier-A eval set, not for PDFs.
+3. **OpenTender bulk download**: optional secondary cross-validation only.
 
 For each document captured, record in `data/samples/INDEX.md`:
 
