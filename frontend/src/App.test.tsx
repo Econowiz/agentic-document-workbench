@@ -150,6 +150,7 @@ describe("App", () => {
     expect(await screen.findByText("API online")).toBeInTheDocument();
     expect(await screen.findByText("143002-2026")).toBeInTheDocument();
     expect(await screen.findByText("Swissgrid AG - Engineering & Construction")).toBeInTheDocument();
+    expect(await screen.findByText("Postgres")).toBeInTheDocument();
     expect(await screen.findAllByText("3 lots")).toHaveLength(2);
     expect(await screen.findByText("5 events")).toBeInTheDocument();
   });

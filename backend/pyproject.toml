@@ -4,10 +4,13 @@ version = "0.1.0"
 description = "FastAPI backend for the Agentic Document-to-Action Workbench."
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.14.0",
     "fastapi>=0.115.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
+    "psycopg[binary]>=3.2.0",
     "pymupdf>=1.27.0",
+    "sqlalchemy>=2.0.36",
     "uvicorn[standard]>=0.32.0",
 ]
 
@@ -21,3 +24,6 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.setuptools.packages.find]
+include = ["app*"]

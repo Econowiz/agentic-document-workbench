@@ -1,6 +1,8 @@
 from fastapi.testclient import TestClient
 
+from app.core.database import get_session
 from app.main import app
+from tests.db_helpers import build_sqlite_sessionmaker, session_override
 
 
 client = TestClient(app)
@@ -16,8 +18,16 @@ def test_health_endpoint() -> None:
 
 
 def test_sample_run_endpoint() -> None:
+    session_factory = build_sqlite_sessionmaker()
+
+    def override_session():
+        yield from session_override(session_factory)
+
+    app.dependency_overrides[get_session] = override_session
+
     response = client.get("/api/runs/sample")
 
+    app.dependency_overrides.clear()
     assert response.status_code == 200
     body = response.json()
     assert body["domain"] == "procurement"
@@ -34,3 +44,27 @@ def test_sample_run_endpoint() -> None:
     assert len(body["evidence"]) == 3
     assert len(body["audit_events"]) == 5
     assert body["action_payload"] is None
+
+
+def test_sample_run_endpoint_persists_stable_run() -> None:
+    session_factory = build_sqlite_sessionmaker()
+
+    def override_session():
+        yield from session_override(session_factory)
+
+    app.dependency_overrides[get_session] = override_session
+
+    first = client.get("/api/runs/sample")
+    second = client.get("/api/runs/sample")
+
+    app.dependency_overrides.clear()
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["id"] == second.json()["id"]
+    assert [event["id"] for event in second.json()["audit_events"]] == [
+        "evt-run-created",
+        "evt-pdf-parsed",
+        "evt-fake-extraction",
+        "evt-schema-validated",
+        "evt-review-pending",
+    ]

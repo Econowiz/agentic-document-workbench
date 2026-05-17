@@ -15,7 +15,7 @@ Two verticals share one engine:
 
 ## Status
 
-Phase 0 local skeleton. The backend and frontend shells exist, run locally, and use a FakeProvider by default. No extraction, LangGraph workflow, Gemini calls, auth, or production parser implementation yet.
+Vertical 1 is underway. The local shell now serves a deterministic procurement run for TED sample `143002-2026`: PyMuPDF parsing/cleanup, a Pydantic notice schema, FakeProvider structured output, workflow states, evidence snippets, Postgres-backed run persistence, and audit events. No LangGraph workflow, Gemini calls, auth, uploads, or downstream action execution yet.
 
 ## What this project proves
 
@@ -45,15 +45,16 @@ agentic-document-workbench/
 
 ```bash
 cp .env.example .env
-docker compose up --build
+docker compose up --build -d
+docker compose exec backend alembic upgrade head
 ```
 
 Then open:
 
 - API health: `http://localhost:8000/health`
-- UI shell: `http://localhost:5173`
+- UI: `http://localhost:5173`
 
-No real model key is required. Phase 0 uses `MODEL_PROVIDER=fake`; Gemini is the first real paid provider later.
+No real model key is required. The current vertical uses `MODEL_PROVIDER=fake`; Gemini is the first real paid provider later.
 
 Local checks:
 

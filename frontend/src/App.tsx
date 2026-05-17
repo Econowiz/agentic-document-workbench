@@ -300,7 +300,7 @@ export function App() {
                     icon={Database}
                     label="Persistence"
                     tone="neutral"
-                    value="in memory"
+                    value="Postgres"
                   />
                   <ReviewItem
                     icon={Lock}
