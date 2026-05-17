@@ -47,11 +47,65 @@ type Lot = {
   document_access_url: string;
 };
 
+type ValidationMetadata = {
+  schema_name: string;
+  schema_valid: boolean;
+  provider: string;
+  parser: string;
+  source_available: boolean;
+  pdf_page_count: number | null;
+};
+
 type EvidenceSnippet = {
   id: string;
   label: string;
   page: number | null;
   text: string;
+};
+
+type ProcurementNotice = {
+  buyer: { name: string; city: string; is_utility: boolean };
+  project: {
+    title: Record<string, string>;
+    contract_nature: string;
+    procedure_type: string;
+    main_cpv: string;
+  };
+  lots: Lot[];
+  validation: ValidationMetadata;
+};
+
+type LegalDecision = {
+  schema_name: string;
+  case_id: string;
+  court: string;
+  chamber: string;
+  decision_date: string;
+  language: string;
+  parties: { role: string; name: string }[];
+  legal_basis: string[];
+  citations: { id: string; citation: string; kind: string; grounded: boolean; evidence_id: string }[];
+  outcome: string;
+  case_type: string;
+  summary: string;
+  related_precedents: {
+    case_id: string;
+    court: string;
+    decision_date: string;
+    relevance_score: number;
+    reason: string;
+    citation: string;
+  }[];
+  research_packet: {
+    packet_id: string;
+    title: string;
+    key_questions: string[];
+    grounded_summary: string;
+    citation_check_status: string;
+    recommended_next_step: string;
+  };
+  evidence: EvidenceSnippet[];
+  validation: ValidationMetadata;
 };
 
 type AuditEvent = {
@@ -80,30 +134,13 @@ type DemoRun = {
     lot_count: number;
   };
   workflow_steps: WorkflowStep[];
-  extracted_notice: {
-    buyer: { name: string; city: string; is_utility: boolean };
-    project: {
-      title: Record<string, string>;
-      contract_nature: string;
-      procedure_type: string;
-      main_cpv: string;
-    };
-    lots: Lot[];
-    validation: {
-      schema_name: string;
-      schema_valid: boolean;
-      provider: string;
-      parser: string;
-      source_available: boolean;
-      pdf_page_count: number | null;
-    };
-  };
+  extracted_notice: ProcurementNotice | LegalDecision;
   evidence: EvidenceSnippet[];
   audit_events: AuditEvent[];
   action_payload: ActionPayload | null;
 };
 
-type ActionPayload = {
+type ProcurementActionPayload = {
   status: "prepared" | "approved" | "executed";
   idempotency_key: string;
   adapter: string;
@@ -113,6 +150,18 @@ type ActionPayload = {
   approval: { approved_by: string; approved_at: string } | null;
   execution: { status: string; external_id: string; idempotent_replay: boolean } | null;
 };
+
+type LegalActionPayload = {
+  schema_name: "legal.research_packet.v1";
+  status: "generated";
+  adapter: "mock_document_api";
+  case_id: string;
+  citation_count: number;
+  related_precedent_count: number;
+  packet: LegalDecision["research_packet"];
+};
+
+type ActionPayload = ProcurementActionPayload | LegalActionPayload;
 
 type RunSummary = {
   id: string;
@@ -128,6 +177,7 @@ type RunSummary = {
 };
 
 type ViewId = "workbench" | "runs" | "evals" | "audit";
+type DomainId = "procurement" | "legal";
 
 type EvalRun = {
   id: string;
@@ -204,6 +254,7 @@ export function App() {
   const [evalRun, setEvalRun] = useState<EvalRun | null>(null);
   const [evalComparison, setEvalComparison] = useState<EvalComparisonRun | null>(null);
   const [activeView, setActiveView] = useState<ViewId>("workbench");
+  const [activeDomain, setActiveDomain] = useState<DomainId>("procurement");
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [creatingRun, setCreatingRun] = useState(false);
   const [uploadingRun, setUploadingRun] = useState(false);
@@ -264,6 +315,7 @@ export function App() {
           setEvalComparison(comparisonPayload);
           setRuns(runsPayload);
           setSelectedRunId(runPayload.id);
+          setActiveDomain(runPayload.domain);
           setApiError(null);
         }
       } catch (error) {
@@ -289,6 +341,7 @@ export function App() {
       const payload = (await response.json()) as DemoRun;
       setRun(payload);
       setSelectedRunId(payload.id);
+      setActiveDomain(payload.domain);
       setActiveView("workbench");
       setApiError(null);
     } catch (error) {
@@ -299,7 +352,8 @@ export function App() {
   async function createRun() {
     setCreatingRun(true);
     try {
-      const response = await fetch(`${apiBaseUrl}/api/runs`, { method: "POST" });
+      const endpoint = activeDomain === "legal" ? "/api/runs/legal" : "/api/runs";
+      const response = await fetch(`${apiBaseUrl}${endpoint}`, { method: "POST" });
       if (!response.ok) {
         throw new Error("Run creation returned a non-OK response.");
       }
@@ -308,6 +362,30 @@ export function App() {
       setRun(payload);
       setRuns(runsPayload);
       setSelectedRunId(payload.id);
+      setActiveDomain(payload.domain);
+      setActiveView("workbench");
+      setApiError(null);
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "API unavailable");
+    } finally {
+      setCreatingRun(false);
+    }
+  }
+
+  async function loadDomainSample(domain: DomainId) {
+    setCreatingRun(true);
+    try {
+      const endpoint = domain === "legal" ? "/api/runs/legal/sample" : "/api/runs/sample";
+      const response = await fetch(`${apiBaseUrl}${endpoint}`);
+      if (!response.ok) {
+        throw new Error("Sample run returned a non-OK response.");
+      }
+      const payload = (await response.json()) as DemoRun;
+      const runsPayload = await fetchRunSummaries();
+      setRun(payload);
+      setRuns(runsPayload);
+      setSelectedRunId(payload.id);
+      setActiveDomain(payload.domain);
       setActiveView("workbench");
       setApiError(null);
     } catch (error) {
@@ -334,6 +412,7 @@ export function App() {
       setRun(payload);
       setRuns(runsPayload);
       setSelectedRunId(payload.id);
+      setActiveDomain(payload.domain);
       setActiveView("workbench");
       setApiError(null);
     } catch (error) {
@@ -365,6 +444,7 @@ export function App() {
       setRun(payload);
       setRuns(runsPayload);
       setSelectedRunId(payload.id);
+      setActiveDomain(payload.domain);
       setApiError(null);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "API unavailable");
@@ -397,6 +477,7 @@ export function App() {
       setEvalRun(evalPayload);
       setEvalComparison(comparisonPayload);
       setSelectedRunId(payload.id);
+      setActiveDomain(payload.domain);
       setApiError(null);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "API unavailable");
@@ -411,8 +492,12 @@ export function App() {
     return "API online";
   }, [apiError, health]);
 
+  const isLegal = activeDomain === "legal" || run?.domain === "legal";
+  const legalDecision = isLegal && run ? (run.extracted_notice as LegalDecision) : null;
+  const procurementNotice = !isLegal && run ? (run.extracted_notice as ProcurementNotice) : null;
+  const procurementActionPayload = !isLegal ? (run?.action_payload as ProcurementActionPayload | null | undefined) : null;
   const workflowSteps = run?.workflow_steps ?? fallbackWorkflowSteps;
-  const lots = run?.extracted_notice?.lots ?? [];
+  const lots = procurementNotice?.lots ?? [];
   const validation = run?.extracted_notice?.validation;
   const firstEvidence = run?.evidence?.[0];
   const navItems = navConfig.map((item) => ({ ...item, active: item.id === activeView }));
@@ -420,16 +505,22 @@ export function App() {
   const correctionApplied = Boolean(
     run?.audit_events.some((event) => event.event_type === "human_review.correction_applied"),
   );
-  const actionStatus = formatActionStatus(run?.action_payload?.status);
-  const safetyStatus = formatSafetyStatus(run?.action_payload?.security_scan.status);
+  const actionStatus = formatActionStatus(procurementActionPayload?.status);
+  const safetyStatus = formatSafetyStatus(procurementActionPayload?.security_scan.status);
   const savedStatus = run ? "saved" : "pending";
   const canPrepareAction = Boolean(run && run.status === "ready_for_action" && !run.action_payload);
   const canApproveAction = Boolean(
-    run && run.status === "action_prepared" && run.action_payload?.status === "prepared",
+    run && run.status === "action_prepared" && procurementActionPayload?.status === "prepared",
   );
   const canExecuteAction = Boolean(
-    run && run.status === "action_approved" && run.action_payload?.status === "approved",
+    run && run.status === "action_approved" && procurementActionPayload?.status === "approved",
   );
+  const primaryDocumentId = run?.document?.publication_number ?? (isLegal ? "BGer 4A_123/2025" : "143002-2026");
+  const primaryCount = isLegal ? (legalDecision?.citations.length ?? 3) : (run?.document?.lot_count ?? (lots.length || 3));
+  const primaryCountLabel = isLegal ? "citations" : "lots";
+  const evidenceLabel = isLegal ? "Evidence" : "Evidence";
+  const handoffLabel = isLegal ? "Research packet" : "ERP handoff";
+  const handoffStatus = isLegal ? (run?.action_payload ? "generated" : "pending") : actionStatus;
 
   return (
     <main className="min-h-screen bg-canvas px-3 py-4 text-ink sm:px-6 lg:px-8">
@@ -446,7 +537,7 @@ export function App() {
             </div>
             <div>
               <h1 className="text-[15px] font-semibold">Agentic Workbench</h1>
-              <p className="text-xs text-muted">Vertical 1</p>
+              <p className="text-xs text-muted">{isLegal ? "Legal vertical" : "Procurement vertical"}</p>
             </div>
           </div>
           <nav className="space-y-1" aria-label="Primary">
@@ -469,13 +560,13 @@ export function App() {
           <div className="mt-8 rounded-2xl border border-line bg-panel p-4 shadow-panel">
             <div className="mb-3 flex items-center gap-2">
               <IconShieldCheck size={18} stroke={iconStroke} className="text-success" />
-              <p className="text-sm font-semibold text-ink">Tender checks</p>
+              <p className="text-sm font-semibold text-ink">{isLegal ? "Research checks" : "Tender checks"}</p>
             </div>
             <div className="space-y-2 text-xs">
               <GuardrailStatus label="Data checks" value={validation?.schema_valid ? "passed" : "pending"} tone={validation?.schema_valid ? "success" : "neutral"} />
-              <GuardrailStatus label="Review" value={correctionApplied ? "complete" : "needed"} tone={correctionApplied ? "success" : "warning"} />
-              <GuardrailStatus label="Safety check" value={safetyStatus} tone={run?.action_payload?.security_scan.status === "passed" ? "success" : "neutral"} />
-              <GuardrailStatus label="ERP handoff" value={actionStatus} tone={run?.action_payload?.status === "executed" ? "success" : "neutral"} />
+              <GuardrailStatus label={isLegal ? "Citations" : "Review"} value={isLegal ? "grounded" : correctionApplied ? "complete" : "needed"} tone={isLegal || correctionApplied ? "success" : "warning"} />
+              <GuardrailStatus label={isLegal ? "Precedents" : "Safety check"} value={isLegal ? "ranked" : safetyStatus} tone={isLegal || procurementActionPayload?.security_scan.status === "passed" ? "success" : "neutral"} />
+              <GuardrailStatus label={handoffLabel} value={handoffStatus} tone={run?.action_payload ? "success" : "neutral"} />
             </div>
           </div>
         </aside>
@@ -485,10 +576,10 @@ export function App() {
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-5">
                 <span className="border-b-2 border-ink pb-2 text-sm font-semibold">
-                  Tender workbench
+                  {isLegal ? "Legal workbench" : "Tender workbench"}
                 </span>
                 <span className="pb-2 text-sm text-muted">
-                  Swissgrid multi-lot tender
+                  {isLegal ? "Swiss court decision research" : "Swissgrid multi-lot tender"}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
@@ -498,11 +589,11 @@ export function App() {
             <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               {activeView === "workbench" ? (
                 <div className="grid flex-1 grid-cols-2 gap-4 md:grid-cols-5">
-                  <TopMetric label="Publication" value={`TED ${shortPublication(run?.document?.publication_number ?? "143002-2026")}`} />
-                  <TopMetric label="Lots" value={`${run?.document?.lot_count ?? (lots.length || 3)}`} suffix="lots" />
+                  <TopMetric label={isLegal ? "Case" : "Publication"} value={isLegal ? shortCaseId(primaryDocumentId) : `TED ${shortPublication(primaryDocumentId)}`} />
+                  <TopMetric label={isLegal ? "Citations" : "Lots"} value={`${primaryCount}`} suffix={primaryCountLabel} />
                   <TopMetric label="Data checks" value={validation?.schema_valid ? "passed" : "pending"} />
                   <TopMetric label="Audit trail" value={`${run?.audit_events?.length ?? 0}`} />
-                  <TopMetric label="ERP handoff" value={actionStatus} />
+                  <TopMetric label={handoffLabel} value={handoffStatus} />
                 </div>
               ) : (
                 <div className="flex-1" />
@@ -522,7 +613,7 @@ export function App() {
                 />
                 <button
                   className="flex items-center gap-2 rounded-xl border border-line bg-panel px-3 py-2 text-sm font-medium text-ink shadow-panel disabled:cursor-not-allowed disabled:text-muted"
-                  disabled={uploadingRun}
+                  disabled={uploadingRun || isLegal}
                   onClick={() => uploadInputRef.current?.click()}
                   type="button"
                 >
@@ -536,13 +627,21 @@ export function App() {
                   type="button"
                 >
                   <IconPlus size={16} stroke={iconStroke} />
-                  {creatingRun ? "Creating" : "New sample tender"}
+                  {creatingRun ? "Creating" : isLegal ? "New legal sample" : "New sample tender"}
                 </button>
                 <div className="flex rounded-xl border border-line bg-[#f7f8fa] p-1">
-                  <button className="rounded-lg bg-panel px-3 py-1.5 text-sm font-semibold shadow-panel" type="button">
+                  <button
+                    className={`rounded-lg px-3 py-1.5 text-sm ${!isLegal ? "bg-panel font-semibold shadow-panel" : "text-muted"}`}
+                    onClick={() => void loadDomainSample("procurement")}
+                    type="button"
+                  >
                     Procurement
                   </button>
-                  <button className="px-3 py-1.5 text-sm text-muted" disabled type="button">
+                  <button
+                    className={`rounded-lg px-3 py-1.5 text-sm ${isLegal ? "bg-panel font-semibold shadow-panel" : "text-muted"}`}
+                    onClick={() => void loadDomainSample("legal")}
+                    type="button"
+                  >
                     Legal
                   </button>
                 </div>
@@ -553,29 +652,35 @@ export function App() {
 
           {activeView === "workbench" ? (
             <div className="grid flex-1 grid-cols-1 gap-4 bg-[#fbfbfc] p-4 lg:grid-cols-[300px_1fr] 2xl:grid-cols-[300px_1fr_340px]">
-              <Panel title="Tender notice" icon={IconFileText}>
+              <Panel title={isLegal ? "Court decision" : "Tender notice"} icon={IconFileText}>
                 <div className="rounded-2xl border border-line bg-[#fafbfc] p-4">
                   <p className="text-sm font-semibold leading-5">
                     {run?.document_title ?? "Loading sample run"}
                   </p>
                   <p className="mt-3 text-sm leading-6 text-muted">
-                    {run?.extracted_notice?.buyer.name ?? "Swissgrid AG - Engineering & Construction"}
+                    {isLegal
+                      ? legalDecision?.court ?? "Swiss Federal Supreme Court"
+                      : procurementNotice?.buyer.name ?? "Swissgrid AG - Engineering & Construction"}
                   </p>
                 </div>
                 <dl className="mt-4 space-y-3 text-sm">
-                  <Meta label="Publication" value={run?.document?.publication_number ?? "143002-2026"} />
-                  <Meta label="Reader" value="PDF text reader" />
-                  <Meta label="Pages" value={formatNullable(run?.document?.page_count)} />
-                  <Meta label="Source" value={run?.document?.source_available ? "source PDF" : "sample data"} />
-                  <Meta label="Lots" value={`${run?.document?.lot_count ?? (lots.length || 3)}`} />
+                  <Meta label={isLegal ? "Case" : "Publication"} value={primaryDocumentId} />
+                  <Meta label={isLegal ? "Court" : "Reader"} value={isLegal ? legalDecision?.chamber ?? "I. civil law division" : "PDF text reader"} />
+                  <Meta label={isLegal ? "Decision date" : "Pages"} value={isLegal ? legalDecision?.decision_date ?? "2025-11-12" : formatNullable(run?.document?.page_count)} />
+                  <Meta label="Source" value={run?.document?.source_available ? "source PDF" : isLegal ? "legal fixture" : "sample data"} />
+                  <Meta label={isLegal ? "Citations" : "Lots"} value={`${primaryCount}`} />
                 </dl>
               </Panel>
 
-              <Panel title="Tender workflow" icon={IconGitBranch} spacious>
+              <Panel title={isLegal ? "Legal workflow" : "Tender workflow"} icon={IconGitBranch} spacious>
                 <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Current tender run</p>
-                    <h3 className="mt-1 text-xl font-semibold">Review and handoff progress</h3>
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
+                      {isLegal ? "Current legal run" : "Current tender run"}
+                    </p>
+                    <h3 className="mt-1 text-xl font-semibold">
+                      {isLegal ? "Decision-to-research progress" : "Review and handoff progress"}
+                    </h3>
                   </div>
                   <div className="text-sm text-muted">
                     {workflowSteps.filter((step) => step.state === "complete").length}/{workflowSteps.length} complete
@@ -589,8 +694,8 @@ export function App() {
                   </div>
                   <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
                     <Metric label="Data checks" value={validation?.schema_valid ? "passed" : "pending"} />
-                    <Metric label="Tender type" value={formatTenderType(run?.extracted_notice?.project.procedure_type)} />
-                    <Metric label="Category code" value={run?.extracted_notice?.project.main_cpv ?? "45232210"} />
+                    <Metric label={isLegal ? "Case type" : "Tender type"} value={isLegal ? legalDecision?.case_type ?? "public procurement appeal" : formatTenderType(procurementNotice?.project.procedure_type)} />
+                    <Metric label={isLegal ? "Outcome" : "Category code"} value={isLegal ? legalDecision?.outcome ?? "not loaded" : procurementNotice?.project.main_cpv ?? "45232210"} />
                   </div>
                 </div>
                 {firstEvidence ? (
@@ -605,7 +710,7 @@ export function App() {
               </Panel>
 
               <div className="lg:col-span-2 2xl:col-span-1">
-                <Panel title="Review and handoff" icon={IconShieldCheck}>
+                <Panel title={isLegal ? "Research packet" : "Review and handoff"} icon={IconShieldCheck}>
                   <div className="space-y-3">
                     <ReviewItem
                       icon={IconCircleCheck}
@@ -613,54 +718,60 @@ export function App() {
                       tone={validation?.schema_valid ? "success" : "neutral"}
                       value={validation?.schema_valid ? "passed" : "pending"}
                     />
-                    <ReviewItem icon={IconBraces} label="Tender data" tone="success" value="ready" />
-                    <ReviewItem icon={IconLayersIntersect} label="Lots found" tone="success" value={`${lots.length || 3} lots`} />
+                    <ReviewItem icon={IconBraces} label={isLegal ? "Legal metadata" : "Tender data"} tone="success" value="ready" />
+                    <ReviewItem icon={IconLayersIntersect} label={isLegal ? "Citations grounded" : "Lots found"} tone="success" value={isLegal ? `${legalDecision?.citations.length ?? 3} citations` : `${lots.length || 3} lots`} />
                     <ReviewItem icon={IconDatabase} label="Run record" tone="neutral" value={savedStatus} />
-                    <ReviewItem icon={IconLock} label="ERP handoff" tone={run?.action_payload ? "success" : "warning"} value={actionStatus} />
+                    <ReviewItem icon={IconLock} label={handoffLabel} tone={run?.action_payload ? "success" : "warning"} value={handoffStatus} />
                   </div>
-                  <div className="mt-4 rounded-2xl border border-[#ffe0bf] bg-[#fff8f1] p-3 text-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="font-semibold text-ink">Submission deadline</p>
-                        <p className="mt-1 text-xs text-muted">{deadlineTime}</p>
+                  {isLegal ? (
+                    <LegalResearchCard decision={legalDecision} />
+                  ) : (
+                    <>
+                      <div className="mt-4 rounded-2xl border border-[#ffe0bf] bg-[#fff8f1] p-3 text-sm">
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <p className="font-semibold text-ink">Submission deadline</p>
+                            <p className="mt-1 text-xs text-muted">{deadlineTime}</p>
+                          </div>
+                          <span className="rounded-full bg-panel px-2.5 py-1 text-xs font-semibold text-warning">
+                            {correctionApplied ? "confirmed" : "needs review"}
+                          </span>
+                        </div>
+                        <button
+                          className="mt-3 w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm font-semibold text-ink shadow-panel disabled:cursor-not-allowed disabled:text-muted"
+                          disabled={!run || correctionApplied || correctingReview}
+                          onClick={() => void applyDeadlineCorrection()}
+                          type="button"
+                        >
+                          {correctionApplied
+                            ? "Deadline confirmed"
+                            : correctingReview
+                              ? "Confirming deadline"
+                              : "Confirm deadline"}
+                        </button>
                       </div>
-                      <span className="rounded-full bg-panel px-2.5 py-1 text-xs font-semibold text-warning">
-                        {correctionApplied ? "confirmed" : "needs review"}
-                      </span>
-                    </div>
-                    <button
-                      className="mt-3 w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm font-semibold text-ink shadow-panel disabled:cursor-not-allowed disabled:text-muted"
-                      disabled={!run || correctionApplied || correctingReview}
-                      onClick={() => void applyDeadlineCorrection()}
-                      type="button"
-                    >
-                      {correctionApplied
-                        ? "Deadline confirmed"
-                        : correctingReview
-                          ? "Confirming deadline"
-                          : "Confirm deadline"}
-                    </button>
-                  </div>
-                  <div className="mt-4 rounded-2xl border border-line bg-[#fbfcfe] p-3 text-sm">
-                    <div className="mb-3 flex items-center justify-between gap-3">
-                      <div>
-                        <p className="font-semibold text-ink">ERP handoff</p>
-                        <p className="mt-1 text-xs text-muted">
-                          {run?.action_payload?.idempotency_key
-                            ? `Key ${run.action_payload.idempotency_key.slice(0, 12)}...`
-                            : "Prepare after deadline review"}
-                        </p>
+                      <div className="mt-4 rounded-2xl border border-line bg-[#fbfcfe] p-3 text-sm">
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                          <div>
+                            <p className="font-semibold text-ink">ERP handoff</p>
+                            <p className="mt-1 text-xs text-muted">
+                              {procurementActionPayload?.idempotency_key
+                                ? `Key ${procurementActionPayload.idempotency_key.slice(0, 12)}...`
+                                : "Prepare after deadline review"}
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-[#edf3ff] px-2.5 py-1 text-xs font-semibold text-blue">
+                            {formatAdapter(procurementActionPayload?.adapter)}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 gap-2">
+                          <ActionButton disabled={!canPrepareAction || actionBusy !== null} icon={IconShieldCheck} label={actionBusy === "prepare" ? "Preparing payload" : "Prepare ERP payload"} onClick={() => void runActionStep("prepare")} />
+                          <ActionButton disabled={!canApproveAction || actionBusy !== null} icon={IconCircleCheck} label={actionBusy === "approve" ? "Approving handoff" : "Approve handoff"} onClick={() => void runActionStep("approve")} />
+                          <ActionButton disabled={!canExecuteAction || actionBusy !== null} icon={IconSend} label={actionBusy === "execute" ? "Sending to ERP" : "Send to ERP"} onClick={() => void runActionStep("execute")} />
+                        </div>
                       </div>
-                      <span className="rounded-full bg-[#edf3ff] px-2.5 py-1 text-xs font-semibold text-blue">
-                        {formatAdapter(run?.action_payload?.adapter)}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2">
-                      <ActionButton disabled={!canPrepareAction || actionBusy !== null} icon={IconShieldCheck} label={actionBusy === "prepare" ? "Preparing payload" : "Prepare ERP payload"} onClick={() => void runActionStep("prepare")} />
-                      <ActionButton disabled={!canApproveAction || actionBusy !== null} icon={IconCircleCheck} label={actionBusy === "approve" ? "Approving handoff" : "Approve handoff"} onClick={() => void runActionStep("approve")} />
-                      <ActionButton disabled={!canExecuteAction || actionBusy !== null} icon={IconSend} label={actionBusy === "execute" ? "Sending to ERP" : "Send to ERP"} onClick={() => void runActionStep("execute")} />
-                    </div>
-                  </div>
+                    </>
+                  )}
                 </Panel>
               </div>
             </div>
@@ -678,9 +789,9 @@ export function App() {
 
           <footer className="border-t border-line bg-panel px-5 py-3">
             <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2 xl:grid-cols-4">
-              <BottomTab label="Tender data" value={`${lots.length || 3} lots`} />
-              <BottomTab label="Evidence" value={`${run?.evidence?.length ?? 0} snippets`} />
-              <BottomTab label="ERP payload" value={actionStatus} />
+              <BottomTab label={isLegal ? "Legal metadata" : "Tender data"} value={`${primaryCount} ${primaryCountLabel}`} />
+              <BottomTab label={evidenceLabel} value={`${run?.evidence?.length ?? 0} snippets`} />
+              <BottomTab label={handoffLabel} value={handoffStatus} />
               <BottomTab label="Audit trail" value={`${run?.audit_events?.length ?? 0} events`} />
             </div>
           </footer>
@@ -894,6 +1005,58 @@ function EvalsView({
   );
 }
 
+function LegalResearchCard({ decision }: { decision: LegalDecision | null }) {
+  const packet = decision?.research_packet;
+  const precedents = decision?.related_precedents ?? [];
+  const legalBasis = decision?.legal_basis ?? [];
+
+  return (
+    <div className="mt-4 space-y-4 text-sm">
+      <div className="rounded-2xl border border-line bg-[#fbfcfe] p-3">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <p className="font-semibold text-ink">Research packet</p>
+          <span className="rounded-full bg-[#eefbf5] px-2.5 py-1 text-xs font-semibold text-success">
+            generated
+          </span>
+        </div>
+        <p className="leading-6 text-muted">
+          {packet?.grounded_summary ?? "Grounded legal summary loading."}
+        </p>
+      </div>
+      <div className="rounded-2xl border border-line bg-[#fbfcfe] p-3">
+        <p className="mb-2 font-semibold text-ink">Legal basis</p>
+        <div className="flex flex-wrap gap-2">
+          {legalBasis.map((basis) => (
+            <span key={basis} className="rounded-full bg-[#fff0f7] px-2.5 py-1 text-xs font-semibold text-accent">
+              {basis}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="rounded-2xl border border-line bg-[#fbfcfe] p-3">
+        <p className="mb-3 font-semibold text-ink">Related precedents</p>
+        <div className="space-y-3">
+          {precedents.map((precedent) => (
+            <div key={precedent.case_id} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-medium">{precedent.case_id}</span>
+                <span className="text-xs text-muted">{Math.round(precedent.relevance_score * 100)}%</span>
+              </div>
+              <p className="mt-1 leading-5 text-muted">{precedent.reason}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="rounded-2xl border border-[#d7ecff] bg-[#f4f9ff] p-3">
+        <p className="font-semibold text-ink">Next step</p>
+        <p className="mt-1 leading-5 text-muted">
+          {packet?.recommended_next_step ?? "Compare related precedents before advising on strategy."}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function TopMetric({ label, value, suffix }: { label: string; value: string; suffix?: string }) {
   return (
     <div className="min-w-0">
@@ -906,14 +1069,14 @@ function TopMetric({ label, value, suffix }: { label: string; value: string; suf
   );
 }
 
-function formatActionStatus(status: ActionPayload["status"] | undefined) {
+function formatActionStatus(status: ProcurementActionPayload["status"] | undefined) {
   if (status === "prepared") return "payload ready";
   if (status === "approved") return "approved";
   if (status === "executed") return "sent";
   return "not ready";
 }
 
-function formatSafetyStatus(status: ActionPayload["security_scan"]["status"] | undefined) {
+function formatSafetyStatus(status: ProcurementActionPayload["security_scan"]["status"] | undefined) {
   if (status === "passed") return "passed";
   if (status === "blocked") return "blocked";
   return "pending";
@@ -933,15 +1096,24 @@ function formatTenderType(procedureType: string | undefined) {
 function formatWorkflowStage(step: string | undefined) {
   const labels: Record<string, string> = {
     uploaded: "tender loaded",
+    selected: "decision selected",
     parsed: "document read",
     normalized: "data cleaned",
     validated: "data checked",
+    metadata: "metadata extracted",
+    citations: "citations checked",
+    precedents: "precedents ranked",
     review: "reviewer check",
     security_scan: "safety check",
     action: "ERP handoff",
+    research_packet: "research packet",
     completed: "sent to ERP",
   };
   return step ? labels[step] ?? step.replaceAll("_", " ") : "loading";
+}
+
+function shortCaseId(caseId: string) {
+  return caseId.replace("BGer ", "");
 }
 
 function GuardrailStatus({
@@ -1078,6 +1250,12 @@ function formatWorkflowStageLabel(label: string) {
     Review: "Reviewer check",
     "Security Scan": "Safety check",
     Action: "ERP handoff",
+    "Decision Selected": "Decision selected",
+    "Decision Parsed": "Decision read",
+    "Metadata Extracted": "Metadata extracted",
+    "Citations Checked": "Citations checked",
+    "Precedents Ranked": "Precedents ranked",
+    "Research Packet": "Research packet",
   };
   return labels[label] ?? label;
 }

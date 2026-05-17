@@ -7,6 +7,8 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.model_provider import ModelProvider, ModelRequest
+from app.domains.legal.fixtures import LEGAL_SAMPLE_TEXT
+from app.domains.legal.schemas import LEGAL_DECISION_SCHEMA, LegalDecision
 from app.domains.procurement.actions import (
     MOCK_ERP_ADAPTER,
     build_action_payload_data,
@@ -22,6 +24,7 @@ from app.domains.procurement.schemas import (
 )
 
 SAMPLE_RUN_ID = UUID("11111111-2222-4333-8444-555555555555")
+LEGAL_SAMPLE_RUN_ID = UUID("66666666-7777-4888-9999-aaaaaaaaaaaa")
 SAMPLE_RUN_TIMESTAMP = datetime.fromisoformat("2026-05-17T08:00:00+02:00")
 
 
@@ -54,7 +57,7 @@ class DemoRun(BaseModel):
     operator_name: str
     document: "RunDocument"
     workflow_steps: list["WorkflowStep"]
-    extracted_notice: ProcurementNotice
+    extracted_notice: ProcurementNotice | LegalDecision
     evidence: list[EvidenceSnippet]
     audit_events: list["AuditEvent"]
     action_payload: dict[str, object] | None
@@ -233,6 +236,113 @@ async def build_new_demo_run(
     )
 
 
+async def build_legal_demo_run(
+    provider: ModelProvider,
+    operator_name: str = "Demo Operator",
+    run_id: UUID = LEGAL_SAMPLE_RUN_ID,
+    timestamp: datetime = SAMPLE_RUN_TIMESTAMP,
+    audit_event_id_prefix: str = "legal-",
+) -> DemoRun:
+    model_response = await provider.generate_structured(
+        ModelRequest(
+            prompt=LEGAL_SAMPLE_TEXT,
+            schema_name=LEGAL_DECISION_SCHEMA,
+        )
+    )
+    decision = LegalDecision.model_validate(model_response.structured)
+    decision.validation.provider = model_response.provider
+
+    return DemoRun(
+        id=run_id,
+        domain=RunDomain.LEGAL,
+        status=RunStatus.COMPLETED,
+        created_at=timestamp,
+        current_step="research_packet",
+        document_title=decision.research_packet.title,
+        operator_name=operator_name,
+        document=RunDocument(
+            publication_number=decision.case_id,
+            title=decision.research_packet.title,
+            source_path="data/samples/legal/bger_4a_123_2025.txt",
+            source_available=False,
+            parser=decision.validation.parser,
+            page_count=None,
+            lot_count=len(decision.citations),
+        ),
+        workflow_steps=[
+            WorkflowStep(id="selected", label="Decision Selected", state=WorkflowState.COMPLETE),
+            WorkflowStep(id="parsed", label="Decision Parsed", state=WorkflowState.COMPLETE),
+            WorkflowStep(id="metadata", label="Metadata Extracted", state=WorkflowState.COMPLETE),
+            WorkflowStep(id="citations", label="Citations Checked", state=WorkflowState.COMPLETE),
+            WorkflowStep(id="precedents", label="Precedents Ranked", state=WorkflowState.COMPLETE),
+            WorkflowStep(id="research_packet", label="Research Packet", state=WorkflowState.COMPLETE),
+        ],
+        extracted_notice=decision,
+        evidence=decision.evidence,
+        audit_events=[
+            AuditEvent(
+                id=f"{audit_event_id_prefix}evt-run-created",
+                occurred_at=timestamp,
+                actor=operator_name,
+                event_type="run.created",
+                message=f"Deterministic legal run created for {decision.case_id}.",
+            ),
+            AuditEvent(
+                id=f"{audit_event_id_prefix}evt-decision-parsed",
+                occurred_at=timestamp,
+                actor="system",
+                event_type="document.parsed",
+                message="OpenCaseLaw-style legal decision fixture parsed for metadata and citations.",
+            ),
+            AuditEvent(
+                id=f"{audit_event_id_prefix}evt-fake-extraction",
+                occurred_at=timestamp,
+                actor="fake-provider",
+                event_type="extraction.completed",
+                message="FakeProvider returned the committed legal.decision.v1 fixture.",
+            ),
+            AuditEvent(
+                id=f"{audit_event_id_prefix}evt-citations-checked",
+                occurred_at=timestamp,
+                actor="system",
+                event_type="citations.checked",
+                message="All extracted citations are grounded to evidence snippets.",
+            ),
+            AuditEvent(
+                id=f"{audit_event_id_prefix}evt-packet-created",
+                occurred_at=timestamp,
+                actor="system",
+                event_type="research_packet.created",
+                message="Grounded legal research packet generated with related precedents.",
+            ),
+        ],
+        action_payload={
+            "schema_name": "legal.research_packet.v1",
+            "status": "generated",
+            "adapter": "mock_document_api",
+            "case_id": decision.case_id,
+            "citation_count": len(decision.citations),
+            "related_precedent_count": len(decision.related_precedents),
+            "packet": decision.research_packet.model_dump(mode="json"),
+        },
+    )
+
+
+async def build_new_legal_demo_run(
+    provider: ModelProvider,
+    operator_name: str = "Demo Operator",
+    run_id: UUID | None = None,
+) -> DemoRun:
+    run_id = run_id or uuid4()
+    return await build_legal_demo_run(
+        provider=provider,
+        operator_name=operator_name,
+        run_id=run_id,
+        timestamp=datetime.now(timezone.utc),
+        audit_event_id_prefix=f"{run_id}-",
+    )
+
+
 def format_source_path(source_path: Path) -> str:
     try:
         return str(source_path.relative_to(REPO_ROOT))
@@ -246,6 +356,9 @@ def apply_review_correction(
     actor: str,
     timestamp: datetime | None = None,
 ) -> DemoRun:
+    if run.domain != RunDomain.PROCUREMENT:
+        raise ActionStateError("Review correction is only available for procurement runs.")
+
     occurred_at = timestamp or datetime.now(timezone.utc)
     payload = run.model_dump(mode="json")
 
@@ -291,6 +404,9 @@ def prepare_action(
     actor: str,
     timestamp: datetime | None = None,
 ) -> DemoRun:
+    if run.domain != RunDomain.PROCUREMENT:
+        raise ActionStateError("ERP action is only available for procurement runs.")
+
     if run.status != RunStatus.READY_FOR_ACTION:
         raise ActionStateError("Action can only be prepared after review correction.")
 

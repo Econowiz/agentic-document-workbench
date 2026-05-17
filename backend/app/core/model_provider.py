@@ -42,8 +42,18 @@ class FakeProvider:
     name = "fake"
 
     async def generate_structured(self, request: ModelRequest) -> ModelResponse:
+        from app.domains.legal.schemas import LEGAL_DECISION_SCHEMA
         from app.domains.procurement.evals import PROCUREMENT_EVAL_PREDICTION_SCHEMA
         from app.domains.procurement.schemas import PROCUREMENT_NOTICE_SCHEMA
+
+        if request.schema_name == LEGAL_DECISION_SCHEMA:
+            from app.domains.legal.fixtures import build_legal_decision_payload
+
+            return ModelResponse(
+                provider=self.name,
+                content="Deterministic fake extraction for BGer 4A_123/2025.",
+                structured=build_legal_decision_payload(),
+            )
 
         if request.schema_name == PROCUREMENT_NOTICE_SCHEMA:
             from app.domains.procurement.fixtures import build_ted_143002_notice_payload

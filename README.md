@@ -11,13 +11,15 @@ It is not a chatbot, not a RAG tutorial, and not a prompt wrapper. It is a state
 The system is designed for two verticals on one engine:
 
 - **Procurement** (implemented flagship): SIMAP / OpenTender-style notices to reviewed mock ERP action.
-- **Legal** (deferred): Swiss court decisions to grounded research packet with citation-checked retrieval.
+- **Legal** (implemented narrow vertical): Swiss court decision to grounded research packet with citation-checked precedents.
 
 ## Status
 
 Vertical 1 is a reviewer-ready procurement MVP. The default demo is no-key and deterministic: create or upload a TED run, inspect the three-lot Swissgrid notice, apply a human deadline correction, pass a deterministic security scan, prepare/approve/execute an idempotent mock ERP action, inspect the audit trail, and view evals over three TED samples.
 
-Gemini is wired as an opt-in Vertex AI provider behind the same interface and has a local smoke path, but the public demo, Docker path, and CI stay on `FakeProvider`. Auth, tenanting, real downstream writes, async workers, legal workflow, and public deployment are intentionally deferred.
+Vertical 2 is a narrower legal intelligence proof: switch the workbench to Legal, load an OpenCaseLaw-style Swiss Federal Supreme Court decision, inspect metadata, grounded citations, related precedents, a generated research packet, and legal audit events on the same run/audit shell.
+
+Gemini is wired as an opt-in Vertex AI provider behind the same interface and has a local smoke path, but the public demo, Docker path, and CI stay on `FakeProvider`. Auth, tenanting, real downstream writes, async workers, full legal retrieval evals, and public deployment are intentionally deferred.
 
 ## What this project proves
 
@@ -31,6 +33,7 @@ Gemini is wired as an opt-in Vertex AI provider behind the same interface and ha
 ## Portfolio Walkthrough
 
 - Case study: [`docs/PROCUREMENT_CASE_STUDY.md`](docs/PROCUREMENT_CASE_STUDY.md)
+- Legal case study: [`docs/LEGAL_CASE_STUDY.md`](docs/LEGAL_CASE_STUDY.md)
 - Two-minute demo script: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md)
 - Evals and optional Gemini smoke: [`docs/EVALS.md`](docs/EVALS.md)
 

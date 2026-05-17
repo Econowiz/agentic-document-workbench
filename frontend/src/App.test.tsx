@@ -123,6 +123,119 @@ const createdRun = {
   })),
 };
 
+const legalRun = {
+  id: "66666666-7777-4888-9999-aaaaaaaaaaaa",
+  domain: "legal",
+  status: "completed",
+  created_at: "2026-05-17T08:00:00+02:00",
+  current_step: "research_packet",
+  document_title: "Procurement appeal research packet for BGer 4A_123/2025",
+  operator_name: "Demo Operator",
+  document: {
+    publication_number: "BGer 4A_123/2025",
+    title: "Procurement appeal research packet for BGer 4A_123/2025",
+    source_path: "data/samples/legal/bger_4a_123_2025.txt",
+    source_available: false,
+    parser: "fixture+citation-check",
+    page_count: null,
+    lot_count: 3,
+  },
+  workflow_steps: [
+    { id: "selected", label: "Decision Selected", state: "complete" },
+    { id: "parsed", label: "Decision Parsed", state: "complete" },
+    { id: "metadata", label: "Metadata Extracted", state: "complete" },
+    { id: "citations", label: "Citations Checked", state: "complete" },
+    { id: "precedents", label: "Precedents Ranked", state: "complete" },
+    { id: "research_packet", label: "Research Packet", state: "complete" },
+  ],
+  extracted_notice: {
+    schema_name: "legal.decision.v1",
+    case_id: "BGer 4A_123/2025",
+    court: "Swiss Federal Supreme Court",
+    chamber: "I. civil law division",
+    decision_date: "2025-11-12",
+    language: "DEU",
+    parties: [
+      { role: "Beschwerdefuehrerin", name: "Alpine Bau AG" },
+      { role: "Beschwerdegegnerin", name: "Kantonale Vergabestelle Bern" },
+    ],
+    legal_basis: ["Art. 9 BV", "Art. 29 Abs. 2 BV", "Art. 53 IVoeB"],
+    citations: [
+      { id: "cit-1", citation: "BGE 141 III 28 E. 3.2.4", kind: "precedent", grounded: true, evidence_id: "ev-citation" },
+      { id: "cit-2", citation: "BGE 143 III 65 E. 5.2", kind: "precedent", grounded: true, evidence_id: "ev-citation" },
+      { id: "cit-3", citation: "Art. 53 IVoeB", kind: "statute", grounded: true, evidence_id: "ev-basis" },
+    ],
+    outcome: "Beschwerde abgewiesen; Zuschlagsentscheid bleibt bestehen.",
+    case_type: "public procurement appeal",
+    summary: "The court rejected a procurement appeal because the scoring method was documented.",
+    related_precedents: [
+      {
+        case_id: "BGer 2C_698/2019",
+        court: "Swiss Federal Supreme Court",
+        decision_date: "2020-05-04",
+        relevance_score: 0.88,
+        reason: "Explains court restraint when reviewing procurement scoring discretion.",
+        citation: "BGer 2C_698/2019 E. 4.3",
+      },
+      {
+        case_id: "BGE 141 III 28",
+        court: "Swiss Federal Supreme Court",
+        decision_date: "2015-01-20",
+        relevance_score: 0.82,
+        reason: "Sets the grounding standard for arbitrariness review.",
+        citation: "BGE 141 III 28 E. 3.2.4",
+      },
+    ],
+    research_packet: {
+      packet_id: "legal-packet-bger-4a-123-2025",
+      title: "Procurement appeal research packet for BGer 4A_123/2025",
+      key_questions: ["Was the award scoring sufficiently documented?"],
+      grounded_summary: "The decision links award-criteria documentation and arbitrariness review.",
+      citation_check_status: "all cited authorities grounded in evidence snippets",
+      recommended_next_step: "Compare with BGer 2C_698/2019 before advising on an appeal strategy.",
+    },
+    evidence: [
+      { id: "ev-metadata", label: "Court and decision metadata", page: 1, text: "Bundesgericht Urteil 4A_123/2025." },
+      { id: "ev-basis", label: "Legal basis", page: 2, text: "Art. 9 BV and Art. 53 IVoeB." },
+    ],
+    validation: {
+      schema_name: "legal.decision.v1",
+      schema_valid: true,
+      provider: "fake",
+      parser: "fixture+citation-check",
+      source_available: false,
+      pdf_page_count: null,
+    },
+  },
+  evidence: [
+    { id: "ev-metadata", label: "Court and decision metadata", page: 1, text: "Bundesgericht Urteil 4A_123/2025." },
+    { id: "ev-basis", label: "Legal basis", page: 2, text: "Art. 9 BV and Art. 53 IVoeB." },
+  ],
+  audit_events: [
+    { id: "legal-1", occurred_at: "2026-05-17T08:00:00+02:00", actor: "system", event_type: "run.created", message: "created" },
+    { id: "legal-2", occurred_at: "2026-05-17T08:00:00+02:00", actor: "system", event_type: "document.parsed", message: "parsed" },
+    { id: "legal-3", occurred_at: "2026-05-17T08:00:00+02:00", actor: "fake", event_type: "extraction.completed", message: "extracted" },
+    { id: "legal-4", occurred_at: "2026-05-17T08:00:00+02:00", actor: "system", event_type: "citations.checked", message: "checked" },
+    { id: "legal-5", occurred_at: "2026-05-17T08:00:00+02:00", actor: "system", event_type: "research_packet.created", message: "packet" },
+  ],
+  action_payload: {
+    schema_name: "legal.research_packet.v1",
+    status: "generated",
+    adapter: "mock_document_api",
+    case_id: "BGer 4A_123/2025",
+    citation_count: 3,
+    related_precedent_count: 2,
+    packet: {
+      packet_id: "legal-packet-bger-4a-123-2025",
+      title: "Procurement appeal research packet for BGer 4A_123/2025",
+      key_questions: ["Was the award scoring sufficiently documented?"],
+      grounded_summary: "The decision links award-criteria documentation and arbitrariness review.",
+      citation_check_status: "all cited authorities grounded in evidence snippets",
+      recommended_next_step: "Compare with BGer 2C_698/2019 before advising on an appeal strategy.",
+    },
+  },
+} as any;
+
 const uploadedRun = {
   ...sampleRun,
   id: "33333333-4444-4555-8666-777777777777",
@@ -401,6 +514,19 @@ const createdRunSummary = {
   created_at: createdRun.created_at,
 };
 
+const legalRunSummary = {
+  id: legalRun.id,
+  domain: legalRun.domain,
+  status: legalRun.status,
+  created_at: legalRun.created_at,
+  current_step: legalRun.current_step,
+  document_title: legalRun.document_title,
+  operator_name: legalRun.operator_name,
+  publication_number: legalRun.document.publication_number,
+  lot_count: legalRun.document.lot_count,
+  audit_event_count: legalRun.audit_events.length,
+};
+
 const uploadedRunSummary = {
   ...runSummary,
   id: uploadedRun.id,
@@ -459,6 +585,22 @@ describe("App", () => {
           return Promise.resolve({
             ok: true,
             json: () => Promise.resolve(createdRun),
+          });
+        }
+        if (url.endsWith("/api/runs/legal") && init?.method === "POST") {
+          runSummaries = [legalRunSummary, runSummary];
+          selectedSampleRun = legalRun;
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(legalRun),
+          });
+        }
+        if (url.endsWith("/api/runs/legal/sample")) {
+          runSummaries = [legalRunSummary, runSummary];
+          selectedSampleRun = legalRun;
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(legalRun),
           });
         }
         if (url.endsWith("/api/runs/upload") && init?.method === "POST") {
@@ -583,6 +725,29 @@ describe("App", () => {
     expect(await screen.findByText("22222222 - Demo Operator - review")).toBeInTheDocument();
     expect(screen.getByText("11111111 - Demo Operator - review")).toBeInTheDocument();
     expect(screen.getAllByText("143002-2026")).toHaveLength(2);
+  });
+
+  it("switches to the legal vertical and renders the research packet", async () => {
+    render(<App />);
+
+    expect(await screen.findByText("API online")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Legal" }));
+
+    expect(await screen.findByText("Legal workbench")).toBeInTheDocument();
+    expect(await screen.findByText("Swiss court decision research")).toBeInTheDocument();
+    expect(await screen.findByText("BGer 4A_123/2025")).toBeInTheDocument();
+    expect(await screen.findByText("Swiss Federal Supreme Court")).toBeInTheDocument();
+    expect(await screen.findByText("Citations grounded")).toBeInTheDocument();
+    expect((await screen.findAllByText("Research packet")).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByText("Related precedents")).toBeInTheDocument();
+    expect(await screen.findByText("BGer 2C_698/2019")).toBeInTheDocument();
+    expect(await screen.findByText("Compare with BGer 2C_698/2019 before advising on an appeal strategy.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Audit" }));
+
+    expect(await screen.findByText("citations.checked")).toBeInTheDocument();
+    expect(await screen.findByText("research_packet.created")).toBeInTheDocument();
   });
 
   it("uploads a PDF and refreshes history", async () => {

@@ -16,6 +16,8 @@ from app.domains.runs import (
     RunSummary,
     apply_review_correction,
     build_demo_run,
+    build_legal_demo_run,
+    build_new_legal_demo_run,
     build_new_demo_run,
 )
 from app.domains.procurement.workflow import run_action_transition_graph
@@ -32,6 +34,14 @@ async def sample_run(session: Session = Depends(get_session)) -> DemoRun:
     return RunRepository(session).upsert_run(run)
 
 
+@router.get("/legal/sample", response_model=DemoRun)
+async def legal_sample_run(session: Session = Depends(get_session)) -> DemoRun:
+    settings = get_settings()
+    provider = get_model_provider(settings.model_provider, settings=settings)
+    run = await build_legal_demo_run(provider=provider, operator_name=settings.demo_operator_name)
+    return RunRepository(session).upsert_run(run)
+
+
 @router.get("", response_model=list[RunSummary])
 def list_runs(session: Session = Depends(get_session)) -> list[RunSummary]:
     return RunRepository(session).list_runs()
@@ -42,6 +52,14 @@ async def create_run(session: Session = Depends(get_session)) -> DemoRun:
     settings = get_settings()
     provider = get_model_provider(settings.model_provider, settings=settings)
     run = await build_new_demo_run(provider=provider, operator_name=settings.demo_operator_name)
+    return RunRepository(session).upsert_run(run)
+
+
+@router.post("/legal", response_model=DemoRun, status_code=status.HTTP_201_CREATED)
+async def create_legal_run(session: Session = Depends(get_session)) -> DemoRun:
+    settings = get_settings()
+    provider = get_model_provider(settings.model_provider, settings=settings)
+    run = await build_new_legal_demo_run(provider=provider, operator_name=settings.demo_operator_name)
     return RunRepository(session).upsert_run(run)
 
 

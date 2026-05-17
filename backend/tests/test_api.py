@@ -119,6 +119,61 @@ def test_sample_run_endpoint_persists_stable_run() -> None:
     ]
 
 
+def test_legal_sample_run_endpoint() -> None:
+    install_sqlite_override()
+
+    try:
+        response = client.get("/api/runs/legal/sample")
+        listed = client.get("/api/runs")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["domain"] == "legal"
+    assert body["status"] == "completed"
+    assert body["current_step"] == "research_packet"
+    assert body["document"]["publication_number"] == "BGer 4A_123/2025"
+    assert body["document"]["lot_count"] == 3
+    assert body["extracted_notice"]["schema_name"] == "legal.decision.v1"
+    assert body["extracted_notice"]["court"] == "Swiss Federal Supreme Court"
+    assert body["extracted_notice"]["outcome"].startswith("Beschwerde abgewiesen")
+    assert len(body["extracted_notice"]["citations"]) == 3
+    assert len(body["extracted_notice"]["related_precedents"]) == 3
+    assert len(body["evidence"]) == 4
+    assert body["action_payload"]["schema_name"] == "legal.research_packet.v1"
+    assert body["action_payload"]["status"] == "generated"
+    assert [event["event_type"] for event in body["audit_events"]] == [
+        "run.created",
+        "document.parsed",
+        "extraction.completed",
+        "citations.checked",
+        "research_packet.created",
+    ]
+
+    assert listed.status_code == 200
+    assert listed.json()[0]["domain"] == "legal"
+
+
+def test_create_legal_run_endpoint_persists_new_fixture_backed_run() -> None:
+    install_sqlite_override()
+
+    try:
+        created = client.post("/api/runs/legal")
+        listed = client.get("/api/runs")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert created.status_code == 201
+    body = created.json()
+    assert body["id"] != "66666666-7777-4888-9999-aaaaaaaaaaaa"
+    assert body["domain"] == "legal"
+    assert body["document"]["publication_number"] == "BGer 4A_123/2025"
+    assert all(event["id"].startswith(f"{body['id']}-") for event in body["audit_events"])
+    assert listed.status_code == 200
+    assert listed.json()[0]["id"] == body["id"]
+
+
 def test_run_list_endpoint_returns_persisted_summary() -> None:
     install_sqlite_override()
 
