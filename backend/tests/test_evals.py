@@ -2,6 +2,7 @@ import pytest
 
 from app.core.model_provider import FakeProvider
 from app.domains.procurement.evals import (
+    EvalPrediction,
     run_model_comparison,
     extract_eval_prediction_from_ted_xml,
     run_procurement_evals,
@@ -35,6 +36,21 @@ def test_eval_predictions_are_extracted_from_ted_xml() -> None:
     assert award_notice.notice_type == "award"
     assert award_notice.deadline_date is None
     assert award_notice.main_cpv == "45000000"
+
+
+def test_eval_prediction_normalizes_provider_formatting() -> None:
+    prediction = EvalPrediction(
+        publication_number="00143002-2026",
+        language="FRA",
+        notice_type="call",
+        lot_count=3,
+        deadline_date="2026-04-24+02:00",
+        main_cpv="45232210",
+        evidence_count=8,
+    )
+
+    assert prediction.publication_number == "143002-2026"
+    assert prediction.deadline_date == "2026-04-24"
 
 
 @pytest.mark.asyncio

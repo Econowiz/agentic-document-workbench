@@ -1,10 +1,11 @@
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
 from typing import TYPE_CHECKING, Any
 from xml.etree import ElementTree
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.domains.procurement.parser import REPO_ROOT
 
@@ -17,6 +18,8 @@ TED_XML_DIR = REPO_ROOT / "data" / "samples" / "ted"
 BASELINE_PROVIDER = "ted_xml"
 DEFAULT_EVAL_CANDIDATE_PROVIDER = "fake"
 PROCUREMENT_EVAL_PREDICTION_SCHEMA = "procurement.eval_prediction.v1"
+TED_PUBLICATION_ID_PATTERN = re.compile(r"^0*(\d+)-(\d{4})$")
+DATE_PREFIX_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}")
 
 
 class EvalMetric(BaseModel):
@@ -53,6 +56,26 @@ class EvalPrediction(BaseModel):
     deadline_date: str | None
     main_cpv: str
     evidence_count: int = Field(ge=0)
+
+    @field_validator("publication_number")
+    @classmethod
+    def normalize_publication_number(cls, value: str) -> str:
+        match = TED_PUBLICATION_ID_PATTERN.match(value.strip())
+        if not match:
+            return value.strip()
+        prefix, year = match.groups()
+        return f"{prefix}-{year}"
+
+    @field_validator("deadline_date")
+    @classmethod
+    def normalize_deadline_date(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        text = value.strip()
+        if not text:
+            return None
+        match = DATE_PREFIX_PATTERN.match(text)
+        return match.group(0) if match else text
 
 
 class EvalRun(BaseModel):
@@ -216,7 +239,12 @@ def build_eval_prediction_prompt(
         f"{PROCUREMENT_EVAL_PREDICTION_SCHEMA}. Include only these fields: "
         "publication_number, language, notice_type, lot_count, deadline_date, main_cpv, "
         "evidence_count. Use notice_type 'call' for ContractNotice and 'award' for "
-        "ContractAwardNotice. Use null for deadline_date on award notices.\n\n"
+        "ContractAwardNotice. Normalize publication_number by removing insignificant "
+        "leading zeros before the hyphen. Use date-only YYYY-MM-DD for deadline_date; "
+        "drop time and timezone suffixes. Use null for deadline_date on award notices. "
+        "Set evidence_count to the number of non-empty evidence-bearing values among "
+        "publication_number, language, notice_type, main_cpv, deadline_date, plus the "
+        "number of distinct LOT-* identifiers present in the XML. Return JSON only.\n\n"
         f"publication_number: {publication_number}\n\n"
         "TED XML source:\n"
         f"{xml_text}"

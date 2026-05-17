@@ -1,6 +1,11 @@
 from fastapi import APIRouter, HTTPException, Query
+from pydantic import ValidationError
 
-from app.core.model_provider import get_model_provider
+from app.core.model_provider import (
+    ModelProviderConfigurationError,
+    ModelProviderResponseError,
+    get_model_provider,
+)
 from app.core.settings import get_settings
 from app.domains.procurement.evals import (
     DEFAULT_EVAL_CANDIDATE_PROVIDER,
@@ -26,5 +31,9 @@ async def model_comparison(
     try:
         candidate_provider = get_model_provider(provider, settings=settings)
         return await run_model_comparison(candidate_provider)
-    except (RuntimeError, ValueError) as exc:
+    except ModelProviderConfigurationError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (ModelProviderResponseError, ValidationError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc

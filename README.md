@@ -54,7 +54,7 @@ Then open:
 - API health: `http://localhost:8000/health`
 - UI: `http://localhost:5173`
 
-No real model key is required. The default vertical uses `MODEL_PROVIDER=fake`; set `MODEL_PROVIDER=gemini` plus Vertex AI project/location settings when testing the opt-in Gemini adapter.
+No real model key is required. The default vertical uses `MODEL_PROVIDER=fake`; set `MODEL_PROVIDER=gemini` plus Vertex AI project/location settings when testing the opt-in Gemini adapter. Local Gemini smoke uses Google ADC; Docker remains no-key unless credentials are mounted outside git.
 
 Local checks:
 

@@ -25,3 +25,29 @@ CI should fail if schema validity drops by more than 5 percentage points, requir
 `GET /api/evals/model-comparison?provider=fake` compares a provider candidate against the XML baseline using the same gold sample list. The default no-key comparison uses `FakeProvider`, which returns XML-derived compact predictions through the same `ModelProvider` contract used by Gemini. This proves the provider/eval boundary without requiring credentials or letting a model call define the baseline.
 
 For a live model smoke, call the same endpoint with `provider=gemini` after configuring the Gemini environment. Missing Gemini dependencies or credentials return a `409` with the configuration error instead of silently falling back to fake output.
+
+## Live Gemini Smoke
+
+The public demo and CI stay no-key. Live Gemini is an optional local proof path using Vertex AI and Google ADC.
+
+```bash
+export GEMINI_PROJECT_ID=project-ce0fc278-b0f8-4278-a1a
+
+gcloud auth application-default login
+gcloud config set project "$GEMINI_PROJECT_ID"
+gcloud auth application-default set-quota-project "$GEMINI_PROJECT_ID"
+
+cd backend
+MODEL_PROVIDER=gemini \
+GEMINI_API_SURFACE=vertex \
+GEMINI_PROJECT_ID="$GEMINI_PROJECT_ID" \
+GEMINI_LOCATION=europe-west4 \
+GEMINI_MODEL=gemini-2.5-flash \
+.venv/bin/python scripts/smoke_gemini_eval.py
+```
+
+The smoke script prints only provider, status, metrics, and publication numbers. It does not print tokens, credential paths, request payloads, or model text. Docker remains no-key by default unless local credentials are mounted deliberately outside git.
+
+Vertex AI must be enabled on the Google Cloud project, and the project must have billing enabled. If either condition is missing, the smoke exits with a configuration error instead of falling back to fake output.
+
+The current local smoke project is `project-ce0fc278-b0f8-4278-a1a` ("My First Project"). This is a local operator setting, not a committed credential.

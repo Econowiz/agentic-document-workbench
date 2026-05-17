@@ -1,3 +1,5 @@
+import json
+from json import JSONDecodeError
 import re
 from typing import Protocol
 
@@ -26,6 +28,14 @@ class ModelProvider(Protocol):
 
     async def generate_structured(self, request: ModelRequest) -> ModelResponse:
         """Return a structured response for a model request."""
+
+
+class ModelProviderConfigurationError(RuntimeError):
+    """Provider cannot run because local configuration or credentials are missing."""
+
+
+class ModelProviderResponseError(RuntimeError):
+    """Provider returned a response that cannot satisfy the requested contract."""
 
 
 class FakeProvider:
@@ -75,39 +85,65 @@ class GeminiProvider:
     async def generate_structured(self, request: ModelRequest) -> ModelResponse:
         try:
             from google import genai
+            from google.genai import errors
+            from google.auth.exceptions import DefaultCredentialsError
         except ImportError as exc:
             msg = "GeminiProvider requires the google-genai package."
-            raise RuntimeError(msg) from exc
+            raise ModelProviderConfigurationError(msg) from exc
 
         if self.settings.gemini_api_surface != "vertex":
             if not self.settings.gemini_api_key:
                 msg = "GEMINI_API_KEY is required when GEMINI_API_SURFACE is not vertex."
-                raise RuntimeError(msg)
+                raise ModelProviderConfigurationError(msg)
             client = genai.Client(api_key=self.settings.gemini_api_key)
         else:
             if not self.settings.gemini_project_id:
                 msg = "GEMINI_PROJECT_ID is required for Vertex AI Gemini."
-                raise RuntimeError(msg)
-            client = genai.Client(
-                vertexai=True,
-                project=self.settings.gemini_project_id,
-                location=self.settings.gemini_location,
-            )
+                raise ModelProviderConfigurationError(msg)
+            try:
+                client = genai.Client(
+                    vertexai=True,
+                    project=self.settings.gemini_project_id,
+                    location=self.settings.gemini_location,
+                )
+            except DefaultCredentialsError as exc:
+                msg = "Vertex AI Gemini requires Google ADC."
+                raise ModelProviderConfigurationError(msg) from exc
 
-        response = client.models.generate_content(
-            model=self.settings.gemini_model,
-            contents=(
-                "Return strict JSON for schema "
-                f"{request.schema_name or 'unspecified'}.\n\n{request.prompt}"
-            ),
-        )
+        try:
+            response = client.models.generate_content(
+                model=self.settings.gemini_model,
+                contents=(
+                    "Return strict JSON for schema "
+                    f"{request.schema_name or 'unspecified'}.\n\n{request.prompt}"
+                ),
+                config=_generation_config_for_schema(request.schema_name),
+            )
+        except DefaultCredentialsError as exc:
+            msg = "Vertex AI Gemini requires Google ADC."
+            raise ModelProviderConfigurationError(msg) from exc
+        except errors.ClientError as exc:
+            status = getattr(exc, "status", None)
+            if status in {401, 403, "PERMISSION_DENIED", "UNAUTHENTICATED"}:
+                msg = (
+                    "Vertex AI Gemini is not available for this project or credential. "
+                    "Check ADC, project permissions, billing, and aiplatform.googleapis.com."
+                )
+                raise ModelProviderConfigurationError(msg) from exc
+            msg = f"GeminiProvider request failed with status {status or 'unknown'}."
+            raise ModelProviderResponseError(msg) from exc
+
         content = response.text or "{}"
-        import json
+        try:
+            structured = json.loads(content)
+        except JSONDecodeError as exc:
+            msg = "GeminiProvider returned malformed JSON."
+            raise ModelProviderResponseError(msg) from exc
 
         return ModelResponse(
             provider=self.name,
             content=content,
-            structured=json.loads(content),
+            structured=structured,
         )
 
 
@@ -130,3 +166,17 @@ def _publication_number_from_prompt(prompt: str) -> str:
         return match.group(0)
     msg = "FakeProvider eval prediction requests must include a TED publication number."
     raise ValueError(msg)
+
+
+def _generation_config_for_schema(schema_name: str | None):
+    from google.genai import types
+
+    config: dict[str, object] = {
+        "response_mime_type": "application/json",
+        "temperature": 0,
+    }
+    if schema_name == "procurement.eval_prediction.v1":
+        from app.domains.procurement.evals import EvalPrediction
+
+        config["response_json_schema"] = EvalPrediction.model_json_schema()
+    return types.GenerateContentConfig(**config)

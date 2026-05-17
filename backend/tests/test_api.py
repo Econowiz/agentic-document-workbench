@@ -1,6 +1,8 @@
 from fastapi.testclient import TestClient
 
+from app.api.routes import evals
 from app.core.database import get_session
+from app.core.model_provider import ModelProviderResponseError
 from app.core.settings import get_settings
 from app.domains.procurement.parser import load_pymupdf
 from app.main import app
@@ -57,6 +59,18 @@ def test_eval_model_comparison_endpoint_rejects_unconfigured_gemini(monkeypatch)
 
     assert response.status_code == 409
     assert "Gemini" in response.json()["detail"]
+
+
+def test_eval_model_comparison_endpoint_maps_provider_response_errors(monkeypatch) -> None:
+    async def broken_comparison(provider):
+        raise ModelProviderResponseError("GeminiProvider returned malformed JSON.")
+
+    monkeypatch.setattr(evals, "run_model_comparison", broken_comparison)
+
+    response = client.get("/api/evals/model-comparison?provider=fake")
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == "GeminiProvider returned malformed JSON."
 
 
 def test_sample_run_endpoint() -> None:
