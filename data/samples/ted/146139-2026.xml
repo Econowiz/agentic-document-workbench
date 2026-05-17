@@ -1,0 +1,518 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><ContractAwardNotice xmlns="urn:oasis:names:specification:ubl:schema:xsd:ContractAwardNotice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" xmlns:efac="http://data.europa.eu/p27/eforms-ubl-extension-aggregate-components/1" xmlns:efbc="http://data.europa.eu/p27/eforms-ubl-extension-basic-components/1" xmlns:efext="http://data.europa.eu/p27/eforms-ubl-extensions/1" xmlns:ext="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2" xmlns:ns8="urn:oasis:names:specification:ubl:schema:xsd:ContractNotice-2" xmlns:ns9="urn:oasis:names:specification:ubl:schema:xsd:PriorInformationNotice-2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <ext:UBLExtensions>
+        <ext:UBLExtension>
+            <ext:ExtensionContent>
+                <efext:EformsExtension>
+                    <efac:NoticeResult>
+                        <cbc:TotalAmount currencyID="CHF">9186437.85</cbc:TotalAmount>
+                        <efac:LotResult>
+                            <cbc:ID schemeName="result">RES-0000</cbc:ID>
+                            <cbc:HigherTenderAmount currencyID="CHF">9186437.85</cbc:HigherTenderAmount>
+                            <cbc:LowerTenderAmount currencyID="CHF">9186437.85</cbc:LowerTenderAmount>
+                            <cbc:TenderResultCode listName="winner-selection-status">selec-w</cbc:TenderResultCode>
+                            <efac:LotTender>
+                                <cbc:ID schemeName="tender">TEN-0000</cbc:ID>
+                            </efac:LotTender>
+                            <efac:ReceivedSubmissionsStatistics>
+                                <efbc:StatisticsCode listName="received-submission-type">tenders</efbc:StatisticsCode>
+                                <efbc:StatisticsNumeric>3</efbc:StatisticsNumeric>
+                            </efac:ReceivedSubmissionsStatistics>
+                            <efac:SettledContract>
+                                <cbc:ID schemeName="contract">CON-0000</cbc:ID>
+                            </efac:SettledContract>
+                            <efac:TenderLot>
+                                <cbc:ID schemeName="Lot">LOT-0000</cbc:ID>
+                            </efac:TenderLot>
+                        </efac:LotResult>
+                        <efac:LotTender>
+                            <cbc:ID schemeName="tender">TEN-0000</cbc:ID>
+                            <efbc:TenderRankedIndicator>false</efbc:TenderRankedIndicator>
+                            <efbc:TenderVariantIndicator>false</efbc:TenderVariantIndicator>
+                            <cac:LegalMonetaryTotal>
+                                <cbc:PayableAmount currencyID="CHF">9186437.85</cbc:PayableAmount>
+                            </cac:LegalMonetaryTotal>
+                            <efac:SubcontractingTerm>
+                                <efbc:TermCode listName="applicability">no</efbc:TermCode>
+                            </efac:SubcontractingTerm>
+                            <efac:TenderingParty>
+                                <cbc:ID schemeName="tendering-party">TPA-0010</cbc:ID>
+                            </efac:TenderingParty>
+                            <efac:TenderLot>
+                                <cbc:ID schemeName="Lot">LOT-0000</cbc:ID>
+                            </efac:TenderLot>
+                            <efac:TenderReference>
+                                <cbc:ID>bd342101-8ad3-4e42-ad38-14c68c3d722f</cbc:ID>
+                            </efac:TenderReference>
+                        </efac:LotTender>
+                        <efac:SettledContract>
+                            <cbc:ID schemeName="contract">CON-0000</cbc:ID>
+                            <cbc:IssueDate>2026-03-02+01:00</cbc:IssueDate>
+                            <efac:ContractReference>
+                                <cbc:ID>N/A</cbc:ID>
+                            </efac:ContractReference>
+                            <efac:LotTender>
+                                <cbc:ID schemeName="tender">TEN-0000</cbc:ID>
+                            </efac:LotTender>
+                        </efac:SettledContract>
+                        <efac:TenderingParty>
+                            <cbc:ID schemeName="tendering-party">TPA-0010</cbc:ID>
+                            <efac:Tenderer>
+                                <cbc:ID schemeName="organization">ORG-0010</cbc:ID>
+                            </efac:Tenderer>
+                        </efac:TenderingParty>
+                    </efac:NoticeResult>
+                    <efac:NoticeSubType>
+                        <cbc:SubTypeCode listName="notice-subtype">29</cbc:SubTypeCode>
+                    </efac:NoticeSubType>
+                    <efac:Organizations>
+                        <efac:Organization>
+                            <efac:Company>
+                                <cbc:WebsiteURI>https://www.astra.admin.ch</cbc:WebsiteURI>
+                                <cac:PartyIdentification>
+                                    <cbc:ID schemeName="organization">ORG-0001</cbc:ID>
+                                </cac:PartyIdentification>
+                                <cac:PartyName>
+                                    <cbc:Name languageID="ITA">Ufficio federale delle strade USTRA, divisione infrastruttura stradale Est</cbc:Name>
+                                </cac:PartyName>
+                                <cac:PostalAddress>
+                                    <cbc:StreetName>Via C. Pellandini 2a</cbc:StreetName>
+                                    <cbc:CityName>Bellinzona</cbc:CityName>
+                                    <cbc:PostalZone>6500</cbc:PostalZone>
+                                    <cbc:CountrySubentityCode listName="nuts">CH070</cbc:CountrySubentityCode>
+                                    <cac:Country>
+                                        <cbc:IdentificationCode listName="country">CHE</cbc:IdentificationCode>
+                                    </cac:Country>
+                                </cac:PostalAddress>
+                                <cac:PartyLegalEntity>
+                                    <cbc:CompanyID>7810964b-9460-4551-9607-d600c3a73159</cbc:CompanyID>
+                                </cac:PartyLegalEntity>
+                                <cac:Contact>
+                                    <cbc:Telephone>+41584696811</cbc:Telephone>
+                                    <cbc:ElectronicMail>acquistipubblici@astra.admin.ch</cbc:ElectronicMail>
+                                </cac:Contact>
+                            </efac:Company>
+                        </efac:Organization>
+                        <efac:Organization>
+                            <efac:Company>
+                                <cbc:WebsiteURI>https://www.bvger.ch</cbc:WebsiteURI>
+                                <cac:PartyIdentification>
+                                    <cbc:ID schemeName="organization">ORG-0002</cbc:ID>
+                                </cac:PartyIdentification>
+                                <cac:PartyName>
+                                    <cbc:Name languageID="ITA">Tribunale amministrativo federale</cbc:Name>
+                                </cac:PartyName>
+                                <cac:PostalAddress>
+                                    <cbc:StreetName>Postfach</cbc:StreetName>
+                                    <cbc:CityName>St. Gallen</cbc:CityName>
+                                    <cbc:PostalZone>9023</cbc:PostalZone>
+                                    <cbc:CountrySubentityCode listName="nuts">CH055</cbc:CountrySubentityCode>
+                                    <cac:Country>
+                                        <cbc:IdentificationCode listName="country">CHE</cbc:IdentificationCode>
+                                    </cac:Country>
+                                </cac:PostalAddress>
+                                <cac:PartyLegalEntity>
+                                    <cbc:CompanyID>BVGER</cbc:CompanyID>
+                                </cac:PartyLegalEntity>
+                                <cac:Contact>
+                                    <cbc:Telephone>+41584652626</cbc:Telephone>
+                                    <cbc:ElectronicMail>info@bvger.admin.ch</cbc:ElectronicMail>
+                                </cac:Contact>
+                            </efac:Company>
+                        </efac:Organization>
+                        <efac:Organization>
+                            <efac:Company>
+                                <cbc:WebsiteURI>https://www.simap.ch</cbc:WebsiteURI>
+                                <cac:PartyIdentification>
+                                    <cbc:ID schemeName="organization">ORG-0003</cbc:ID>
+                                </cac:PartyIdentification>
+                                <cac:PartyName>
+                                    <cbc:Name languageID="ITA">Simap.ch</cbc:Name>
+                                </cac:PartyName>
+                                <cac:PostalAddress>
+                                    <cbc:StreetName>Holzikofenweg 36</cbc:StreetName>
+                                    <cbc:CityName>Bern</cbc:CityName>
+                                    <cbc:PostalZone>3003</cbc:PostalZone>
+                                    <cbc:CountrySubentityCode listName="nuts">CH021</cbc:CountrySubentityCode>
+                                    <cac:Country>
+                                        <cbc:IdentificationCode listName="country">CHE</cbc:IdentificationCode>
+                                    </cac:Country>
+                                </cac:PostalAddress>
+                                <cac:PartyLegalEntity>
+                                    <cbc:CompanyID>CH001</cbc:CompanyID>
+                                </cac:PartyLegalEntity>
+                                <cac:Contact>
+                                    <cbc:Telephone>+41584646388</cbc:Telephone>
+                                    <cbc:ElectronicMail>support@simap.ch</cbc:ElectronicMail>
+                                </cac:Contact>
+                            </efac:Company>
+                        </efac:Organization>
+                        <efac:Organization>
+                            <efbc:ListedOnRegulatedMarketIndicator>false</efbc:ListedOnRegulatedMarketIndicator>
+                            <efbc:NaturalPersonIndicator>false</efbc:NaturalPersonIndicator>
+                            <efac:Company>
+                                <efbc:CompanySizeCode listName="economic-operator-size">large</efbc:CompanySizeCode>
+                                <cac:PartyIdentification>
+                                    <cbc:ID schemeName="organization">ORG-0010</cbc:ID>
+                                </cac:PartyIdentification>
+                                <cac:PartyName>
+                                    <cbc:Name languageID="ITA">IT_Ennio Ferrari SA</cbc:Name>
+                                </cac:PartyName>
+                                <cac:PostalAddress>
+                                    <cbc:StreetName>null null</cbc:StreetName>
+                                    <cbc:CityName>Lodrino</cbc:CityName>
+                                    <cbc:PostalZone>6527</cbc:PostalZone>
+                                    <cbc:CountrySubentityCode listName="nuts">CH070</cbc:CountrySubentityCode>
+                                    <cac:Country>
+                                        <cbc:IdentificationCode listName="country">CHE</cbc:IdentificationCode>
+                                    </cac:Country>
+                                </cac:PostalAddress>
+                                <cac:PartyLegalEntity>
+                                    <cbc:CompanyID>3afb65ff-e264-42e9-8d78-a45409c2ad59</cbc:CompanyID>
+                                </cac:PartyLegalEntity>
+                            </efac:Company>
+                        </efac:Organization>
+                    </efac:Organizations>
+                <efac:Publication><efbc:NoticePublicationID schemeName="ojs-notice-id">00146139-2026</efbc:NoticePublicationID><efbc:GazetteID schemeName="ojs-id">43/2026</efbc:GazetteID><efbc:PublicationDate>2026-03-03+01:00</efbc:PublicationDate></efac:Publication></efext:EformsExtension>
+            </ext:ExtensionContent>
+        </ext:UBLExtension>
+    </ext:UBLExtensions>
+    <cbc:UBLVersionID>2.3</cbc:UBLVersionID>
+    <cbc:CustomizationID>eforms-sdk-1.12</cbc:CustomizationID>
+    <cbc:ID schemeName="notice-id">7e3ddd86-4cc1-4e86-8f6a-52fa91a927e9</cbc:ID>
+    <cbc:ContractFolderID>6e50a175-cb2c-40a9-9e7d-c4104df9536c</cbc:ContractFolderID>
+    <cbc:IssueDate>2026-03-02+01:00</cbc:IssueDate>
+    <cbc:IssueTime>02:25:58+01:00</cbc:IssueTime>
+    <cbc:VersionID>01</cbc:VersionID>
+    <cbc:RegulatoryDomain>32014L0024</cbc:RegulatoryDomain>
+    <cbc:NoticeTypeCode listName="result">can-standard</cbc:NoticeTypeCode>
+    <cbc:NoticeLanguageCode>ITA</cbc:NoticeLanguageCode>
+    <cac:ContractingParty>
+        <cac:ContractingPartyType>
+            <cbc:PartyTypeCode listName="buyer-legal-type">body-pl-cga</cbc:PartyTypeCode>
+        </cac:ContractingPartyType>
+        <cac:ContractingActivity>
+            <cbc:ActivityTypeCode listName="authority-activity">gen-pub</cbc:ActivityTypeCode>
+        </cac:ContractingActivity>
+        <cac:Party>
+            <cac:PartyIdentification>
+                <cbc:ID schemeName="organization">ORG-0001</cbc:ID>
+            </cac:PartyIdentification>
+            <cac:ServiceProviderParty>
+                <cbc:ServiceTypeCode listName="organisation-role">ted-esen</cbc:ServiceTypeCode>
+                <cac:Party>
+                    <cac:PartyIdentification>
+                        <cbc:ID schemeName="organization">ORG-0003</cbc:ID>
+                    </cac:PartyIdentification>
+                </cac:Party>
+            </cac:ServiceProviderParty>
+        </cac:Party>
+    </cac:ContractingParty>
+    <cac:TenderingProcess>
+        <cbc:ProcedureCode listName="procurement-procedure-type">open</cbc:ProcedureCode>
+    </cac:TenderingProcess>
+    <cac:ProcurementProject>
+        <cbc:Name languageID="ITA">MP-110069 EP Passo del San Gottardo (TI), Lotto 12B, opere da impresario costruttore</cbc:Name>
+        <cbc:Description languageID="ITA">Il lotto di costruzione 12B concerne gli interventi di risanamento di parte 
+dei manufatti (K), dei muri di sostegno/controriva (G) e delle opere di 
+premunizione (N) presenti nella tratta compresa tra il tornante Cima del 
+Bosco e il portale sud del tunnel Costoni di Fieud e, limitatamente alla 
+sistemazione definitiva della parete rocciosa a monte del viadotto Banchi, 
+nella zona a nord della galleria artificiale Banchi.
+
+Gli interventi principali previsti sono:
+- risanamento di 6 manufatti (viadotto Sella, viadotto Traversa, viadotto Pianit, 
+ponte riale Albinasca, tombino Traversa, sottopasso pedonale Alpe di Fieud) in 
+calcestruzzo armato precompresso e in calcestruzzo armato inclusi:
+-- riprofilatura di piattabanda in calcestruzzo armato;
+-- eliminazione di giunti di dilatazione con modifica delle zone di estremità;
+-- sostituzione giunti di dilatazione con nuovi giunti in polimeri ad alte prestazioni (HLP);
+-- sostituzione barre d’ancoraggio in corrispondenza degli appoggi;
+-- rifacimento dell’impermeabilizzazione;
+-- rifacimento della pavimentazione in asfalto fuso;
+-- sostituzione calcestruzzo con malta di riprofilatura e protezione di superfici in calcestruzzo;
+-- realizzazione di un nuovo telaio in calcestruzzo armato all’interno di 2 manufatti esistenti;
+
+- risanamento di 10 muri di sostegno e di 5 muri di controriva inclusi:
+-- risanamento con malte superfici in calcestruzzo ammalorate;
+-- protezione delle superfici in calcestruzzo;
+-- rifacimento dei giunti di dilatazione;
+
+- risanamento di 12 opere di premunizione dai pericoli naturali inclusi:
+-- demolizione e asportazione puntuale spritz beton ammalorato;
+-- pulizia roccia e rimozione vegetazione ingombrante;
+-- posa rete in aderenza e relativi chiodi di ancoraggio;
+
+- sistemazione definitiva parete rocciosa - viadotto Banchi:
+-- posa di 27 ancoraggi definitivi con testa zincata;
+
+- sistemazione torbiera Pian Secco:
+-- pulizia condotte esistenti;
+-- sostituzione collari e chiusini pozzetti di ispezione;
+-- rinnovo pozzetto di smorzamento.
+
+Per rispettare gli stretti termini esecutivi il Committente richiede che i lavori vengano 
+eseguiti in 2 turni da 8 ore dal lunedì al venerdì nei seguenti orari:
+- primo turno 06.00 – 14.00
+- secondo turno 14.00 – 22.00
+
+Quantità principali previste
+- Rimozione miscele bituminose: circa 470 t
+- Demolizione calcestruzzo: circa 470 m3
+- Esecuzione di risanamenti in malta: circa 3'250 m2
+- Protezione superfici in calcestruzzo: circa 1'300 m2
+- Fornitura e posa mastice per giunti di dilatazione: circa 970 m
+- Fornitura e posa di manti impermeabili tipo PBD: circa 1'235 m2
+- Fornitura e posa di asfalto fuso: circa 375 t
+- Calcestruzzo gettato in opera: circa 275 m3
+- Acciaio d’armatura: circa 70 t
+- Lavori di perforazione per ancoraggi attivi/passivi: circa 6'000 m
+- Fornitura e installazione rete in filo d'acciaio: circa 6'000 m2 
+- Fornitura e installazione rete in filo di cocco: circa 270 m2 
+- Fornitura e messa in opera malta iniezione: circa 150'000 kg 
+- Fornitura e installazione barre di ancoraggio: circa 6'150 m 
+- Esecuzione nuove pareti in calcestruzzo spruzzato: circa 40 m2</cbc:Description>
+        <cbc:ProcurementTypeCode listName="contract-nature">works</cbc:ProcurementTypeCode>
+        <cbc:Note languageID="ITA">Motivo della decisione di aggiudicazione
+L’offerta inoltrata dal Consorzio In Sella c/o Ennio Ferrari SA, oltre a risultare la più vantaggiosa al CA1-Prezzo, ha ottenuto un ottimo punteggio al CA2.1-Durata dei lavori in virtù del risparmio in tempo proposto, come pure una valutazione globalmente discreta ai restanti CA.</cbc:Note>
+        <cac:MainCommodityClassification>
+            <cbc:ItemClassificationCode listName="cpv">45000000</cbc:ItemClassificationCode>
+        </cac:MainCommodityClassification>
+    </cac:ProcurementProject>
+    <cac:ProcurementProjectLot>
+        <cbc:ID schemeName="Lot">LOT-0000</cbc:ID>
+        <cac:TenderingTerms>
+            <cbc:FundingProgramCode listName="eu-funded">no-eu-funds</cbc:FundingProgramCode>
+            <cac:AwardingTerms>
+                <cac:AwardingCriterion>
+                    <cac:SubordinateAwardingCriterion>
+                        <ext:UBLExtensions>
+                            <ext:UBLExtension>
+                                <ext:ExtensionContent>
+                                    <efext:EformsExtension>
+                                        <efac:AwardCriterionParameter>
+                                            <efbc:ParameterCode listName="number-weight">per-exa</efbc:ParameterCode>
+                                            <efbc:ParameterNumeric>40</efbc:ParameterNumeric>
+                                        </efac:AwardCriterionParameter>
+                                    </efext:EformsExtension>
+                                </ext:ExtensionContent>
+                            </ext:UBLExtension>
+                        </ext:UBLExtensions>
+                        <cbc:AwardingCriterionTypeCode listName="award-criterion-type">price</cbc:AwardingCriterionTypeCode>
+                        <cbc:Name languageID="ITA">CA1: PREZZO</cbc:Name>
+                        <cbc:Description languageID="ITA">.</cbc:Description>
+                    </cac:SubordinateAwardingCriterion>
+                    <cac:SubordinateAwardingCriterion>
+                        <ext:UBLExtensions>
+                            <ext:UBLExtension>
+                                <ext:ExtensionContent>
+                                    <efext:EformsExtension>
+                                        <efac:AwardCriterionParameter>
+                                            <efbc:ParameterCode listName="number-weight">per-exa</efbc:ParameterCode>
+                                            <efbc:ParameterNumeric>15</efbc:ParameterNumeric>
+                                        </efac:AwardCriterionParameter>
+                                    </efext:EformsExtension>
+                                </ext:ExtensionContent>
+                            </ext:UBLExtension>
+                        </ext:UBLExtensions>
+                        <cbc:AwardingCriterionTypeCode listName="award-criterion-type">quality</cbc:AwardingCriterionTypeCode>
+                        <cbc:Name languageID="ITA">CA2: DURATA DEI LAVORI </cbc:Name>
+                        <cbc:Description languageID="ITA">2.1 attività 2026 3%
+2.2 attività 2027 3%
+2.3 attività 2028 3%
+2.4 attività 2029 3%
+2.5 attività 2030 3%</cbc:Description>
+                    </cac:SubordinateAwardingCriterion>
+                    <cac:SubordinateAwardingCriterion>
+                        <ext:UBLExtensions>
+                            <ext:UBLExtension>
+                                <ext:ExtensionContent>
+                                    <efext:EformsExtension>
+                                        <efac:AwardCriterionParameter>
+                                            <efbc:ParameterCode listName="number-weight">per-exa</efbc:ParameterCode>
+                                            <efbc:ParameterNumeric>15</efbc:ParameterNumeric>
+                                        </efac:AwardCriterionParameter>
+                                    </efext:EformsExtension>
+                                </ext:ExtensionContent>
+                            </ext:UBLExtension>
+                        </ext:UBLExtensions>
+                        <cbc:AwardingCriterionTypeCode listName="award-criterion-type">quality</cbc:AwardingCriterionTypeCode>
+                        <cbc:Name languageID="ITA">CA3: QUALITÀ E PLAUSIBILITÀ DEL PIANO E DELLE PROCEDURE DI  COSTRUZIONE </cbc:Name>
+                        <cbc:Description languageID="ITA">suddivisa in:
+3.1 plausibilità del piano di costruzione (durata lavori) 10% 
+3.2 qualità e plausibilità delle procedure di costruzione 5%</cbc:Description>
+                    </cac:SubordinateAwardingCriterion>
+                    <cac:SubordinateAwardingCriterion>
+                        <ext:UBLExtensions>
+                            <ext:UBLExtension>
+                                <ext:ExtensionContent>
+                                    <efext:EformsExtension>
+                                        <efac:AwardCriterionParameter>
+                                            <efbc:ParameterCode listName="number-weight">per-exa</efbc:ParameterCode>
+                                            <efbc:ParameterNumeric>15</efbc:ParameterNumeric>
+                                        </efac:AwardCriterionParameter>
+                                    </efext:EformsExtension>
+                                </ext:ExtensionContent>
+                            </ext:UBLExtension>
+                        </ext:UBLExtensions>
+                        <cbc:AwardingCriterionTypeCode listName="award-criterion-type">quality</cbc:AwardingCriterionTypeCode>
+                        <cbc:Name languageID="ITA">CA4: QUALITÀ/PLAUSIBILITÀ DELL’OFFERTA</cbc:Name>
+                        <cbc:Description languageID="ITA">suddivisa in:
+4.1 Rapporto tecnico e installazioni di cantiere 7%
+4.2 Analisi dei rischi e concetto di gestione della qualità 4%
+4.3 sostenibilità (economica, sociale ed ecologica) 4%</cbc:Description>
+                    </cac:SubordinateAwardingCriterion>
+                    <cac:SubordinateAwardingCriterion>
+                        <ext:UBLExtensions>
+                            <ext:UBLExtension>
+                                <ext:ExtensionContent>
+                                    <efext:EformsExtension>
+                                        <efac:AwardCriterionParameter>
+                                            <efbc:ParameterCode listName="number-weight">per-exa</efbc:ParameterCode>
+                                            <efbc:ParameterNumeric>15</efbc:ParameterNumeric>
+                                        </efac:AwardCriterionParameter>
+                                    </efext:EformsExtension>
+                                </ext:ExtensionContent>
+                            </ext:UBLExtension>
+                        </ext:UBLExtensions>
+                        <cbc:AwardingCriterionTypeCode listName="award-criterion-type">quality</cbc:AwardingCriterionTypeCode>
+                        <cbc:Name languageID="ITA">CA5: QUALITÀ DELL’OFFERENTE: ESPERIENZA DELLE PERSONE CHIAVE</cbc:Name>
+                        <cbc:Description languageID="ITA">suddiviso in:
+5.1 Direttore tecnico 3%
+5.2 Capocantiere 7%
+5.3 Sostituto Capocantiere (Responsabile secondo turno) 5%
+
+Per ogni persona verrà assegnata una nota unica che considera equamente la referenza presentata (analogia della funzione e dell’opera della referenza con la funzione e l’opera del presente bando) e l’esperienza professionale documentata (con riferimento al progetto del presente bando)</cbc:Description>
+                    </cac:SubordinateAwardingCriterion>
+                </cac:AwardingCriterion>
+            </cac:AwardingTerms>
+            <cac:AdditionalInformationParty>
+                <cac:PartyIdentification>
+                    <cbc:ID schemeName="organization">ORG-0001</cbc:ID>
+                </cac:PartyIdentification>
+            </cac:AdditionalInformationParty>
+            <cac:AppealTerms>
+                <cac:PresentationPeriod>
+                    <cbc:Description languageID="ITA">Indicazione dei rimedi giuridici
+Contro la presente decisione può essere interposto ricorso scritto (art. 56 LAPub) presso il Tribunale amministrativo federale, casella postale, 9023 S. Gallo, entro 20 giorni dalla data della notifica. Il ricorso deve essere presentato in duplice copia e contenere le conclusioni, i motivi, le indicazioni dei mezzi di prova e la firma del ricorrente o del suo rappresentante. Devono essere allegati una copia della presente decisione e i documenti indicati come mezzi di prova, se sono in possesso del ricorrente.
+Conformemente all’articolo 56 capoverso 2 LAPub, non si applicano le disposizioni della Legge federale sulla procedura amministrativa (PA) relative alla sospensione dei termini.</cbc:Description>
+                </cac:PresentationPeriod>
+                <cac:AppealReceiverParty>
+                    <cac:PartyIdentification>
+                        <cbc:ID schemeName="organization">ORG-0002</cbc:ID>
+                    </cac:PartyIdentification>
+                </cac:AppealReceiverParty>
+            </cac:AppealTerms>
+        </cac:TenderingTerms>
+        <cac:TenderingProcess>
+            <cbc:GovernmentAgreementConstraintIndicator>true</cbc:GovernmentAgreementConstraintIndicator>
+            <cac:AuctionTerms>
+                <cbc:AuctionConstraintIndicator>false</cbc:AuctionConstraintIndicator>
+            </cac:AuctionTerms>
+            <cac:ContractingSystem>
+                <cbc:ContractingSystemTypeCode listName="framework-agreement">none</cbc:ContractingSystemTypeCode>
+            </cac:ContractingSystem>
+            <cac:ContractingSystem>
+                <cbc:ContractingSystemTypeCode listName="dps-usage">none</cbc:ContractingSystemTypeCode>
+            </cac:ContractingSystem>
+        </cac:TenderingProcess>
+        <cac:ProcurementProject>
+            <cbc:Name languageID="ITA">MP-110069 EP Passo del San Gottardo (TI), Lotto 12B, opere da impresario costruttore</cbc:Name>
+            <cbc:Description languageID="ITA">Il lotto di costruzione 12B concerne gli interventi di risanamento di parte 
+dei manufatti (K), dei muri di sostegno/controriva (G) e delle opere di 
+premunizione (N) presenti nella tratta compresa tra il tornante Cima del 
+Bosco e il portale sud del tunnel Costoni di Fieud e, limitatamente alla 
+sistemazione definitiva della parete rocciosa a monte del viadotto Banchi, 
+nella zona a nord della galleria artificiale Banchi.
+
+Gli interventi principali previsti sono:
+- risanamento di 6 manufatti (viadotto Sella, viadotto Traversa, viadotto Pianit, 
+ponte riale Albinasca, tombino Traversa, sottopasso pedonale Alpe di Fieud) in 
+calcestruzzo armato precompresso e in calcestruzzo armato inclusi:
+-- riprofilatura di piattabanda in calcestruzzo armato;
+-- eliminazione di giunti di dilatazione con modifica delle zone di estremità;
+-- sostituzione giunti di dilatazione con nuovi giunti in polimeri ad alte prestazioni (HLP);
+-- sostituzione barre d’ancoraggio in corrispondenza degli appoggi;
+-- rifacimento dell’impermeabilizzazione;
+-- rifacimento della pavimentazione in asfalto fuso;
+-- sostituzione calcestruzzo con malta di riprofilatura e protezione di superfici in calcestruzzo;
+-- realizzazione di un nuovo telaio in calcestruzzo armato all’interno di 2 manufatti esistenti;
+
+- risanamento di 10 muri di sostegno e di 5 muri di controriva inclusi:
+-- risanamento con malte superfici in calcestruzzo ammalorate;
+-- protezione delle superfici in calcestruzzo;
+-- rifacimento dei giunti di dilatazione;
+
+- risanamento di 12 opere di premunizione dai pericoli naturali inclusi:
+-- demolizione e asportazione puntuale spritz beton ammalorato;
+-- pulizia roccia e rimozione vegetazione ingombrante;
+-- posa rete in aderenza e relativi chiodi di ancoraggio;
+
+- sistemazione definitiva parete rocciosa - viadotto Banchi:
+-- posa di 27 ancoraggi definitivi con testa zincata;
+
+- sistemazione torbiera Pian Secco:
+-- pulizia condotte esistenti;
+-- sostituzione collari e chiusini pozzetti di ispezione;
+-- rinnovo pozzetto di smorzamento.
+
+Per rispettare gli stretti termini esecutivi il Committente richiede che i lavori vengano 
+eseguiti in 2 turni da 8 ore dal lunedì al venerdì nei seguenti orari:
+- primo turno 06.00 – 14.00
+- secondo turno 14.00 – 22.00
+
+Quantità principali previste
+- Rimozione miscele bituminose: circa 470 t
+- Demolizione calcestruzzo: circa 470 m3
+- Esecuzione di risanamenti in malta: circa 3'250 m2
+- Protezione superfici in calcestruzzo: circa 1'300 m2
+- Fornitura e posa mastice per giunti di dilatazione: circa 970 m
+- Fornitura e posa di manti impermeabili tipo PBD: circa 1'235 m2
+- Fornitura e posa di asfalto fuso: circa 375 t
+- Calcestruzzo gettato in opera: circa 275 m3
+- Acciaio d’armatura: circa 70 t
+- Lavori di perforazione per ancoraggi attivi/passivi: circa 6'000 m
+- Fornitura e installazione rete in filo d'acciaio: circa 6'000 m2 
+- Fornitura e installazione rete in filo di cocco: circa 270 m2 
+- Fornitura e messa in opera malta iniezione: circa 150'000 kg 
+- Fornitura e installazione barre di ancoraggio: circa 6'150 m 
+- Esecuzione nuove pareti in calcestruzzo spruzzato: circa 40 m2</cbc:Description>
+            <cbc:ProcurementTypeCode listName="contract-nature">works</cbc:ProcurementTypeCode>
+            <cac:MainCommodityClassification>
+                <cbc:ItemClassificationCode listName="cpv">45000000</cbc:ItemClassificationCode>
+            </cac:MainCommodityClassification>
+            <cac:AdditionalCommodityClassification>
+                <cbc:ItemClassificationCode listName="cpv">45262310</cbc:ItemClassificationCode>
+            </cac:AdditionalCommodityClassification>
+            <cac:AdditionalCommodityClassification>
+                <cbc:ItemClassificationCode listName="cpv">45262321</cbc:ItemClassificationCode>
+            </cac:AdditionalCommodityClassification>
+            <cac:AdditionalCommodityClassification>
+                <cbc:ItemClassificationCode listName="cpv">45262330</cbc:ItemClassificationCode>
+            </cac:AdditionalCommodityClassification>
+            <cac:RealizedLocation>
+                <cbc:Description languageID="ITA">Svizzera, Canton Ticino 6780, Airolo</cbc:Description>
+                <cac:Address>
+                    <cbc:Region>anyw-cou</cbc:Region>
+                    <cac:Country>
+                        <cbc:IdentificationCode listName="country">CHE</cbc:IdentificationCode>
+                    </cac:Country>
+                </cac:Address>
+            </cac:RealizedLocation>
+            <cac:PlannedPeriod>
+                <cbc:StartDate>2026-03-01+01:00</cbc:StartDate>
+                <cbc:EndDate>2030-12-31+01:00</cbc:EndDate>
+            </cac:PlannedPeriod>
+            <cac:ContractExtension>
+                <cbc:MaximumNumberNumeric>1</cbc:MaximumNumberNumeric>
+                <cac:Renewal>
+                    <cac:Period>
+                        <cbc:Description languageID="ITA">Un prolungamento del contratto entra in linea di conto se la necessaria liberazione del credito, i termini per la procedura di approvazione e/o eventi imprevedibili lo rendono necessario.</cbc:Description>
+                    </cac:Period>
+                </cac:Renewal>
+            </cac:ContractExtension>
+        </cac:ProcurementProject>
+    </cac:ProcurementProjectLot>
+    <cac:TenderResult>
+        <cbc:AwardDate>2000-01-01Z</cbc:AwardDate>
+    </cac:TenderResult>
+</ContractAwardNotice>

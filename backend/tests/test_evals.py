@@ -1,4 +1,7 @@
-from app.domains.procurement.evals import run_procurement_evals
+from app.domains.procurement.evals import (
+    extract_eval_prediction_from_ted_xml,
+    run_procurement_evals,
+)
 
 
 def test_procurement_evals_cover_three_ted_samples() -> None:
@@ -15,3 +18,16 @@ def test_procurement_evals_cover_three_ted_samples() -> None:
         "required_field_completeness": True,
         "evidence_count_per_run": True,
     }
+
+
+def test_eval_predictions_are_extracted_from_ted_xml() -> None:
+    call_notice = extract_eval_prediction_from_ted_xml("143577-2026")
+    award_notice = extract_eval_prediction_from_ted_xml("146139-2026")
+
+    assert call_notice["deadline_date"] == "2026-03-30"
+    assert call_notice["main_cpv"] == "45421146"
+    assert call_notice["lot_count"] == 1
+
+    assert award_notice["notice_type"] == "award"
+    assert award_notice["deadline_date"] is None
+    assert award_notice["main_cpv"] == "45000000"

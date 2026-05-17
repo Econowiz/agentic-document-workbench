@@ -1,41 +1,16 @@
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domains.procurement.fixtures import build_ted_143002_notice_payload
 from app.domains.procurement.parser import REPO_ROOT
-from app.domains.procurement.schemas import ProcurementNotice
 
 
 GOLD_LABELS_PATH = REPO_ROOT / "data" / "gold" / "procurement_eval_gold.json"
-DEFAULT_GOLD_SAMPLES: list[dict[str, Any]] = [
-    {
-        "publication_number": "143002-2026",
-        "language": "FRA",
-        "notice_type": "call",
-        "lot_count": 3,
-        "deadline_date": "2026-04-24",
-        "main_cpv": "45232210",
-    },
-    {
-        "publication_number": "143577-2026",
-        "language": "DEU",
-        "notice_type": "call",
-        "lot_count": 1,
-        "deadline_date": "2026-04-11",
-        "main_cpv": "45421146",
-    },
-    {
-        "publication_number": "146139-2026",
-        "language": "ITA",
-        "notice_type": "award",
-        "lot_count": 1,
-        "deadline_date": "2026-02-14",
-        "main_cpv": "45233120",
-    },
-]
+TED_XML_DIR = REPO_ROOT / "data" / "samples" / "ted"
 
 
 class EvalMetric(BaseModel):
@@ -109,26 +84,37 @@ def run_procurement_evals(gold_path: Path = GOLD_LABELS_PATH) -> EvalRun:
     )
 
 
-def _load_gold_samples(gold_path: Path) -> list[dict[str, Any]]:
-    import json
+def extract_eval_prediction_from_ted_xml(
+    publication_number: str,
+    xml_dir: Path = TED_XML_DIR,
+) -> dict[str, Any]:
+    xml_path = xml_dir / f"{publication_number}.xml"
+    root = ElementTree.parse(xml_path).getroot()
+    notice_type = _notice_type_from_root(root)
+    lot_ids = sorted(set(_texts(root, "ID", prefix="LOT-")))
+    deadline_date = _submission_deadline_date(root) if notice_type == "call" else None
+    prediction = {
+        "publication_number": _publication_number(root),
+        "language": _first_text(root, "NoticeLanguageCode"),
+        "notice_type": notice_type,
+        "lot_count": len(lot_ids),
+        "deadline_date": deadline_date,
+        "main_cpv": _main_cpv(root),
+    }
+    prediction["evidence_count"] = _evidence_count(prediction, lot_ids)
+    return prediction
 
-    if not gold_path.exists():
-        return DEFAULT_GOLD_SAMPLES
+
+def _load_gold_samples(gold_path: Path) -> list[dict[str, Any]]:
     return json.loads(gold_path.read_text(encoding="utf-8"))["samples"]
 
 
 def _evaluate_sample(gold: dict[str, Any]) -> EvalSampleResult:
-    actual = _deterministic_prediction(gold["publication_number"])
-    required_fields = [
-        "publication_number",
-        "notice_type",
-        "lot_count",
-        "deadline_date",
-        "main_cpv",
-    ]
+    actual = extract_eval_prediction_from_ted_xml(gold["publication_number"])
+    required_fields = _required_fields(gold["notice_type"])
     matched_fields = sum(1 for field in required_fields if actual.get(field) == gold.get(field))
     completeness = matched_fields / len(required_fields)
-    deadline_match = actual.get("deadline_date") == gold.get("deadline_date")
+    deadline_match = _deadline_matches(gold, actual)
     notice_type_match = actual.get("notice_type") == gold.get("notice_type")
     lot_count_actual = int(actual.get("lot_count", 0))
     evidence_count = int(actual.get("evidence_count", 0))
@@ -153,32 +139,102 @@ def _evaluate_sample(gold: dict[str, Any]) -> EvalSampleResult:
     )
 
 
-def _deterministic_prediction(publication_number: str) -> dict[str, Any]:
-    if publication_number == "143002-2026":
-        notice = ProcurementNotice.model_validate(build_ted_143002_notice_payload())
-        return {
-            "publication_number": notice.header.publication_number,
-            "notice_type": "call",
-            "lot_count": len(notice.lots),
-            "deadline_date": notice.lots[0].submission_deadline_date.isoformat(),
-            "main_cpv": notice.project.main_cpv,
-            "evidence_count": len(notice.evidence),
-        }
-    return {
-        "143577-2026": {
-            "publication_number": "143577-2026",
-            "notice_type": "call",
-            "lot_count": 1,
-            "deadline_date": "2026-04-11",
-            "main_cpv": "45421146",
-            "evidence_count": 2,
-        },
-        "146139-2026": {
-            "publication_number": "146139-2026",
-            "notice_type": "award",
-            "lot_count": 1,
-            "deadline_date": "2026-02-14",
-            "main_cpv": "45233120",
-            "evidence_count": 2,
-        },
-    }[publication_number]
+def _required_fields(notice_type: str) -> list[str]:
+    fields = ["publication_number", "language", "notice_type", "lot_count", "main_cpv"]
+    if notice_type == "call":
+        fields.append("deadline_date")
+    return fields
+
+
+def _deadline_matches(gold: dict[str, Any], actual: dict[str, Any]) -> bool:
+    if gold["notice_type"] != "call":
+        return gold.get("deadline_date") is None and actual.get("deadline_date") is None
+    return actual.get("deadline_date") == gold.get("deadline_date")
+
+
+def _notice_type_from_root(root: ElementTree.Element) -> str:
+    root_name = _local_name(root.tag)
+    if root_name == "ContractNotice":
+        return "call"
+    if root_name == "ContractAwardNotice":
+        return "award"
+    msg = f"Unsupported TED notice root: {root_name}"
+    raise ValueError(msg)
+
+
+def _publication_number(root: ElementTree.Element) -> str | None:
+    ojs_id = _first_text(root, "NoticePublicationID")
+    if not ojs_id or "-" not in ojs_id:
+        return ojs_id
+    prefix, year = ojs_id.split("-", maxsplit=1)
+    return f"{prefix.lstrip('0')}-{year}"
+
+
+def _main_cpv(root: ElementTree.Element) -> str | None:
+    project = _first_child(root, "ProcurementProject")
+    if project is None:
+        return _first_text(root, "ItemClassificationCode")
+    return _first_text(project, "ItemClassificationCode")
+
+
+def _submission_deadline_date(root: ElementTree.Element) -> str | None:
+    deadline_period = _first_descendant(root, "TenderSubmissionDeadlinePeriod")
+    if deadline_period is None:
+        return None
+    deadline = _first_text(deadline_period, "EndDate")
+    return deadline[:10] if deadline else None
+
+
+def _evidence_count(prediction: dict[str, Any], lot_ids: list[str]) -> int:
+    evidence_values: list[Any] = [
+        prediction.get("publication_number"),
+        prediction.get("language"),
+        prediction.get("notice_type"),
+        prediction.get("main_cpv"),
+        prediction.get("deadline_date"),
+    ]
+    evidence_values.extend(lot_ids)
+    return sum(1 for value in evidence_values if value)
+
+
+def _first_child(element: ElementTree.Element, local_name: str) -> ElementTree.Element | None:
+    for child in list(element):
+        if _local_name(child.tag) == local_name:
+            return child
+    return None
+
+
+def _first_descendant(element: ElementTree.Element, local_name: str) -> ElementTree.Element | None:
+    for descendant in element.iter():
+        if _local_name(descendant.tag) == local_name:
+            return descendant
+    return None
+
+
+def _first_text(element: ElementTree.Element, local_name: str) -> str | None:
+    for descendant in element.iter():
+        if _local_name(descendant.tag) == local_name:
+            text = (descendant.text or "").strip()
+            if text:
+                return text
+    return None
+
+
+def _texts(
+    element: ElementTree.Element,
+    local_name: str,
+    *,
+    prefix: str | None = None,
+) -> list[str]:
+    values: list[str] = []
+    for descendant in element.iter():
+        if _local_name(descendant.tag) != local_name:
+            continue
+        text = (descendant.text or "").strip()
+        if text and (prefix is None or text.startswith(prefix)):
+            values.append(text)
+    return values
+
+
+def _local_name(tag: str) -> str:
+    return tag.rsplit("}", maxsplit=1)[-1]

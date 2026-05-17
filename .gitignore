@@ -28,7 +28,8 @@ data/samples/**/*.pdf
 data/samples/**/*.zip
 data/samples/**/*.docx
 data/samples/**/*.xlsx
-data/samples/ted/
+data/samples/ted/*
+!data/samples/ted/*.xml
 data/samples/simap/
 data/samples/private/
 data/uploads/

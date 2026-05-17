@@ -30,3 +30,7 @@ Review correction moves the run into `ready_for_action`. The LangGraph wrapper t
 ## Persistence Shape
 
 Runs, workflow steps, extracted notices, evidence, action payloads, and audit events are stored in the existing run records. The mock action payload stays in JSON for now to avoid a premature table split before a real downstream adapter exists.
+
+## Eval Data Shape
+
+Docker mounts `./data` read-only into the backend container. The eval endpoint reads gold labels from `data/gold` and derives predictions from the committed TED XML fixtures under `data/samples/ted`.
