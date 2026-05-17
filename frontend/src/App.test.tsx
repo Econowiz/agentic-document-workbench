@@ -122,6 +122,20 @@ const createdRun = {
   })),
 };
 
+const uploadedRun = {
+  ...sampleRun,
+  id: "33333333-4444-4555-8666-777777777777",
+  created_at: "2026-05-17T10:00:00+02:00",
+  document: {
+    ...sampleRun.document,
+    source_path: "data/uploads/33333333-4444-4555-8666-777777777777.pdf",
+  },
+  audit_events: sampleRun.audit_events.map((event) => ({
+    ...event,
+    id: `33333333-4444-4555-8666-777777777777-${event.event_type}`,
+  })),
+};
+
 const runSummary = {
   id: sampleRun.id,
   domain: sampleRun.domain,
@@ -139,6 +153,12 @@ const createdRunSummary = {
   ...runSummary,
   id: createdRun.id,
   created_at: createdRun.created_at,
+};
+
+const uploadedRunSummary = {
+  ...runSummary,
+  id: uploadedRun.id,
+  created_at: uploadedRun.created_at,
 };
 
 describe("App", () => {
@@ -168,6 +188,13 @@ describe("App", () => {
             json: () => Promise.resolve(createdRun),
           });
         }
+        if (url.endsWith("/api/runs/upload") && init?.method === "POST") {
+          runSummaries = [uploadedRunSummary, runSummary];
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(uploadedRun),
+          });
+        }
         if (url.endsWith("/api/runs")) {
           return Promise.resolve({
             ok: true,
@@ -184,6 +211,12 @@ describe("App", () => {
           return Promise.resolve({
             ok: true,
             json: () => Promise.resolve(createdRun),
+          });
+        }
+        if (url.endsWith(`/api/runs/${uploadedRun.id}`)) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(uploadedRun),
           });
         }
         return Promise.resolve({
@@ -231,18 +264,38 @@ describe("App", () => {
     expect(screen.getAllByText("5 events").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("creates a new fixture-backed run and refreshes history", async () => {
+  it("creates a new fixture-backed demo run and refreshes history", async () => {
     render(<App />);
 
     expect(await screen.findByText("API online")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "New run" }));
+    fireEvent.click(screen.getByRole("button", { name: "New demo run" }));
 
     expect(await screen.findByText("Postgres")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Runs" }));
 
     expect(await screen.findByText("22222222 - Demo Operator - review")).toBeInTheDocument();
+    expect(screen.getByText("11111111 - Demo Operator - review")).toBeInTheDocument();
+    expect(screen.getAllByText("143002-2026")).toHaveLength(2);
+  });
+
+  it("uploads a PDF and refreshes history", async () => {
+    render(<App />);
+
+    expect(await screen.findByText("API online")).toBeInTheDocument();
+
+    const uploadInput = screen.getByLabelText("Upload procurement PDF");
+    const file = new File(["%PDF-1.7 uploaded"], "143002-2026.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(uploadInput, { target: { files: [file] } });
+
+    expect(await screen.findByText("Postgres")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Runs" }));
+
+    expect(await screen.findByText("33333333 - Demo Operator - review")).toBeInTheDocument();
     expect(screen.getByText("11111111 - Demo Operator - review")).toBeInTheDocument();
     expect(screen.getAllByText("143002-2026")).toHaveLength(2);
   });

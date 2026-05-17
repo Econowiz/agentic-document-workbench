@@ -15,7 +15,7 @@ Two verticals share one engine:
 
 ## Status
 
-Vertical 1 is underway. The local shell now serves a deterministic procurement run for TED sample `143002-2026`: PyMuPDF parsing/cleanup, a Pydantic notice schema, FakeProvider structured output, workflow states, evidence snippets, Postgres-backed run persistence, and audit events. No LangGraph workflow, Gemini calls, auth, uploads, or downstream action execution yet.
+Vertical 1 is underway. The local shell now serves a deterministic procurement run for TED sample `143002-2026`: PyMuPDF parsing/cleanup, a Pydantic notice schema, FakeProvider structured output, workflow states, evidence snippets, Postgres-backed run persistence, upload-backed run creation, and audit events. No LangGraph workflow, Gemini calls, auth, human correction, or downstream action execution yet.
 
 ## What this project proves
 

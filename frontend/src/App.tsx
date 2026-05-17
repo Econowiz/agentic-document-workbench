@@ -16,10 +16,11 @@ import {
   Plus,
   SearchCheck,
   ShieldCheck,
+  Upload,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Health = {
   status: string;
@@ -142,7 +143,9 @@ export function App() {
   const [activeView, setActiveView] = useState<ViewId>("workbench");
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [creatingRun, setCreatingRun] = useState(false);
+  const [uploadingRun, setUploadingRun] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   async function fetchRunSummaries() {
     const runsResponse = await fetch(`${apiBaseUrl}/api/runs`);
@@ -227,6 +230,32 @@ export function App() {
     }
   }
 
+  async function uploadPdf(file: File) {
+    setUploadingRun(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch(`${apiBaseUrl}/api/runs/upload`, {
+        method: "POST",
+        body: formData,
+      });
+      if (!response.ok) {
+        throw new Error("PDF upload returned a non-OK response.");
+      }
+      const payload = (await response.json()) as DemoRun;
+      const runsPayload = await fetchRunSummaries();
+      setRun(payload);
+      setRuns(runsPayload);
+      setSelectedRunId(payload.id);
+      setActiveView("workbench");
+      setApiError(null);
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "API unavailable");
+    } finally {
+      setUploadingRun(false);
+    }
+  }
+
   const healthLabel = useMemo(() => {
     if (apiError) return "API offline";
     if (!health) return "Checking API";
@@ -286,6 +315,27 @@ export function App() {
               <h2 className="text-lg font-semibold">TED multi-lot review run</h2>
             </div>
             <div className="flex items-center gap-3">
+              <input
+                ref={uploadInputRef}
+                accept="application/pdf"
+                aria-label="Upload procurement PDF"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void uploadPdf(file);
+                }}
+                type="file"
+              />
+              <button
+                className="flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-sm font-medium text-ink disabled:cursor-not-allowed disabled:text-muted"
+                disabled={uploadingRun}
+                onClick={() => uploadInputRef.current?.click()}
+                type="button"
+              >
+                <Upload size={16} />
+                {uploadingRun ? "Uploading" : "Upload PDF"}
+              </button>
               <button
                 className="flex items-center gap-2 rounded-md bg-ink px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-muted"
                 disabled={creatingRun}
@@ -293,7 +343,7 @@ export function App() {
                 type="button"
               >
                 <Plus size={16} />
-                {creatingRun ? "Creating" : "New run"}
+                {creatingRun ? "Creating" : "New demo run"}
               </button>
               <div className="flex rounded-md border border-line bg-[#f7f9fc] p-1">
                 <button className="rounded bg-panel px-3 py-1.5 text-sm font-medium shadow-panel" type="button">

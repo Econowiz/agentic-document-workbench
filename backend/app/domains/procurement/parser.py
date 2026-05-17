@@ -42,7 +42,7 @@ def load_pymupdf() -> ModuleType | None:
     return None
 
 
-def parse_ted_143002_pdf(path: Path = TED_143002_PDF) -> ParsedProcurementDocument:
+def parse_ted_pdf(path: Path = TED_143002_PDF) -> ParsedProcurementDocument:
     if not path.exists():
         return ParsedProcurementDocument(
             source_path=path,
@@ -76,3 +76,7 @@ def parse_ted_143002_pdf(path: Path = TED_143002_PDF) -> ParsedProcurementDocume
         raw_text=raw_text,
         cleaned_text=clean_ted_pdf_text(raw_text),
     )
+
+
+def parse_ted_143002_pdf(path: Path = TED_143002_PDF) -> ParsedProcurementDocument:
+    return parse_ted_pdf(path)

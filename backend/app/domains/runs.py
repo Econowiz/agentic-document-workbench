@@ -1,11 +1,12 @@
 from datetime import datetime, timezone
 from enum import StrEnum
+from pathlib import Path
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict
 
 from app.core.model_provider import ModelProvider, ModelRequest
-from app.domains.procurement.parser import REPO_ROOT, parse_ted_143002_pdf
+from app.domains.procurement.parser import REPO_ROOT, parse_ted_pdf
 from app.domains.procurement.schemas import (
     PROCUREMENT_NOTICE_SCHEMA,
     EvidenceSnippet,
@@ -99,8 +100,9 @@ async def build_demo_run(
     run_id: UUID = SAMPLE_RUN_ID,
     timestamp: datetime = SAMPLE_RUN_TIMESTAMP,
     audit_event_id_prefix: str = "",
+    source_path: Path | None = None,
 ) -> DemoRun:
-    parsed_document = parse_ted_143002_pdf()
+    parsed_document = parse_ted_pdf(source_path) if source_path else parse_ted_pdf()
     model_response = await provider.generate_structured(
         ModelRequest(
             prompt=parsed_document.cleaned_text
@@ -127,7 +129,7 @@ async def build_demo_run(
         document=RunDocument(
             publication_number=publication_number,
             title=document_title,
-            source_path=str(parsed_document.source_path.relative_to(REPO_ROOT)),
+            source_path=format_source_path(parsed_document.source_path),
             source_available=parsed_document.source_available,
             parser=notice.validation.parser,
             page_count=parsed_document.page_count,
@@ -187,12 +189,22 @@ async def build_demo_run(
 async def build_new_demo_run(
     provider: ModelProvider,
     operator_name: str = "Demo Operator",
+    source_path: Path | None = None,
+    run_id: UUID | None = None,
 ) -> DemoRun:
-    run_id = uuid4()
+    run_id = run_id or uuid4()
     return await build_demo_run(
         provider=provider,
         operator_name=operator_name,
         run_id=run_id,
         timestamp=datetime.now(timezone.utc),
         audit_event_id_prefix=f"{run_id}-",
+        source_path=source_path,
     )
+
+
+def format_source_path(source_path: Path) -> str:
+    try:
+        return str(source_path.relative_to(REPO_ROOT))
+    except ValueError:
+        return str(source_path)

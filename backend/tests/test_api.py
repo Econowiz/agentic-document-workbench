@@ -1,6 +1,8 @@
 from fastapi.testclient import TestClient
 
 from app.core.database import get_session
+from app.core.settings import get_settings
+from app.domains.procurement.parser import load_pymupdf
 from app.main import app
 from tests.db_helpers import build_sqlite_sessionmaker, session_override
 
@@ -120,6 +122,54 @@ def test_create_run_endpoint_persists_new_fixture_backed_run() -> None:
     assert {item["id"] for item in listed_body} == {SAMPLE_RUN_ID, created_body["id"]}
 
 
+def test_upload_run_endpoint_stores_pdf_and_persists_run(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("UPLOAD_STORAGE_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    install_sqlite_override()
+
+    try:
+        response = client.post(
+            "/api/runs/upload",
+            files={"file": ("143002-2026.pdf", build_pdf_bytes(), "application/pdf")},
+        )
+        listed = client.get("/api/runs")
+    finally:
+        app.dependency_overrides.clear()
+        get_settings.cache_clear()
+
+    assert response.status_code == 201
+    body = response.json()
+    stored_path = tmp_path / f"{body['id']}.pdf"
+    assert stored_path.exists()
+    assert body["id"] != SAMPLE_RUN_ID
+    assert body["document"]["source_path"] == str(stored_path)
+    assert body["document"]["source_available"] is True
+    assert body["document"]["page_count"] == 1
+    assert body["document"]["publication_number"] == "143002-2026"
+    assert len(body["audit_events"]) == 5
+
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()] == [body["id"]]
+
+
+def test_upload_run_endpoint_rejects_non_pdf(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("UPLOAD_STORAGE_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    install_sqlite_override()
+
+    try:
+        response = client.post(
+            "/api/runs/upload",
+            files={"file": ("not-a-pdf.txt", b"hello", "text/plain")},
+        )
+    finally:
+        app.dependency_overrides.clear()
+        get_settings.cache_clear()
+
+    assert response.status_code == 415
+    assert response.json()["detail"] == "Only PDF uploads are supported."
+
+
 def test_run_detail_endpoint_returns_persisted_run() -> None:
     install_sqlite_override()
 
@@ -152,3 +202,15 @@ def test_run_detail_endpoint_returns_404_for_missing_run() -> None:
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Run not found"
+
+
+def build_pdf_bytes() -> bytes:
+    pymupdf = load_pymupdf()
+    assert pymupdf is not None
+    document = pymupdf.open()
+    try:
+        page = document.new_page()
+        page.insert_text((72, 72), "Swissgrid AG - Engineering & Construction LOT-0001")
+        return document.tobytes()
+    finally:
+        document.close()

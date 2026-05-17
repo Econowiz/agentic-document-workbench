@@ -1,12 +1,13 @@
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter
+from fastapi import APIRouter, File, UploadFile
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.core.model_provider import get_model_provider
 from app.core.settings import get_settings
+from app.core.uploads import store_pdf_upload
 from app.domains.runs import DemoRun, RunSummary, build_demo_run, build_new_demo_run
 from app.persistence.run_repository import RunRepository
 
@@ -31,6 +32,29 @@ async def create_run(session: Session = Depends(get_session)) -> DemoRun:
     settings = get_settings()
     provider = get_model_provider(settings.model_provider)
     run = await build_new_demo_run(provider=provider, operator_name=settings.demo_operator_name)
+    return RunRepository(session).upsert_run(run)
+
+
+@router.post("/upload", response_model=DemoRun, status_code=status.HTTP_201_CREATED)
+async def upload_run(
+    file: UploadFile = File(...),
+    session: Session = Depends(get_session),
+) -> DemoRun:
+    settings = get_settings()
+    provider = get_model_provider(settings.model_provider)
+    run_id = uuid4()
+    source_path = await store_pdf_upload(
+        file,
+        run_id=run_id,
+        upload_storage_dir=settings.upload_storage_dir,
+        max_upload_bytes=settings.max_upload_bytes,
+    )
+    run = await build_new_demo_run(
+        provider=provider,
+        operator_name=settings.demo_operator_name,
+        source_path=source_path,
+        run_id=run_id,
+    )
     return RunRepository(session).upsert_run(run)
 
 

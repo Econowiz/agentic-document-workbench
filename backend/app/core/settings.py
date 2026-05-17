@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     model_provider: str = "fake"
     gemini_api_key: str | None = None
     demo_operator_name: str = "Demo Operator"
+    upload_storage_dir: str = "data/uploads"
+    max_upload_bytes: int = 10 * 1024 * 1024
     cors_origins: list[str] = Field(
         default_factory=lambda: [
             "http://localhost:5173",
@@ -25,4 +27,3 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
-
