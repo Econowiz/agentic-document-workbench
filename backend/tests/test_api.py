@@ -6,6 +6,17 @@ from tests.db_helpers import build_sqlite_sessionmaker, session_override
 
 
 client = TestClient(app)
+SAMPLE_RUN_ID = "11111111-2222-4333-8444-555555555555"
+
+
+def install_sqlite_override():
+    session_factory = build_sqlite_sessionmaker()
+
+    def override_session():
+        yield from session_override(session_factory)
+
+    app.dependency_overrides[get_session] = override_session
+    return session_factory
 
 
 def test_health_endpoint() -> None:
@@ -18,16 +29,12 @@ def test_health_endpoint() -> None:
 
 
 def test_sample_run_endpoint() -> None:
-    session_factory = build_sqlite_sessionmaker()
+    install_sqlite_override()
 
-    def override_session():
-        yield from session_override(session_factory)
-
-    app.dependency_overrides[get_session] = override_session
-
-    response = client.get("/api/runs/sample")
-
-    app.dependency_overrides.clear()
+    try:
+        response = client.get("/api/runs/sample")
+    finally:
+        app.dependency_overrides.clear()
     assert response.status_code == 200
     body = response.json()
     assert body["domain"] == "procurement"
@@ -47,17 +54,13 @@ def test_sample_run_endpoint() -> None:
 
 
 def test_sample_run_endpoint_persists_stable_run() -> None:
-    session_factory = build_sqlite_sessionmaker()
+    install_sqlite_override()
 
-    def override_session():
-        yield from session_override(session_factory)
-
-    app.dependency_overrides[get_session] = override_session
-
-    first = client.get("/api/runs/sample")
-    second = client.get("/api/runs/sample")
-
-    app.dependency_overrides.clear()
+    try:
+        first = client.get("/api/runs/sample")
+        second = client.get("/api/runs/sample")
+    finally:
+        app.dependency_overrides.clear()
     assert first.status_code == 200
     assert second.status_code == 200
     assert first.json()["id"] == second.json()["id"]
@@ -68,3 +71,58 @@ def test_sample_run_endpoint_persists_stable_run() -> None:
         "evt-schema-validated",
         "evt-review-pending",
     ]
+
+
+def test_run_list_endpoint_returns_persisted_summary() -> None:
+    install_sqlite_override()
+
+    try:
+        seed = client.get("/api/runs/sample")
+        response = client.get("/api/runs")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert seed.status_code == 200
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["id"] == SAMPLE_RUN_ID
+    assert body[0]["status"] == "waiting_for_human"
+    assert body[0]["current_step"] == "review"
+    assert body[0]["publication_number"] == "143002-2026"
+    assert body[0]["lot_count"] == 3
+    assert body[0]["audit_event_count"] == 5
+
+
+def test_run_detail_endpoint_returns_persisted_run() -> None:
+    install_sqlite_override()
+
+    try:
+        client.get("/api/runs/sample")
+        response = client.get(f"/api/runs/{SAMPLE_RUN_ID}")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == SAMPLE_RUN_ID
+    assert body["document"]["publication_number"] == "143002-2026"
+    assert [event["event_type"] for event in body["audit_events"]] == [
+        "run.created",
+        "document.parsed",
+        "extraction.completed",
+        "schema.validated",
+        "review.pending",
+    ]
+
+
+def test_run_detail_endpoint_returns_404_for_missing_run() -> None:
+    install_sqlite_override()
+
+    try:
+        response = client.get("/api/runs/22222222-2222-4222-8222-222222222222")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Run not found"

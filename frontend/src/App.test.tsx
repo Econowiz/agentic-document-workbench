@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
@@ -112,6 +112,19 @@ const sampleRun = {
   action_payload: null,
 };
 
+const runSummary = {
+  id: sampleRun.id,
+  domain: sampleRun.domain,
+  status: sampleRun.status,
+  created_at: sampleRun.created_at,
+  current_step: sampleRun.current_step,
+  document_title: sampleRun.document_title,
+  operator_name: sampleRun.operator_name,
+  publication_number: sampleRun.document.publication_number,
+  lot_count: sampleRun.document.lot_count,
+  audit_event_count: sampleRun.audit_events.length,
+};
+
 describe("App", () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -128,6 +141,18 @@ describe("App", () => {
                 model_provider: "fake",
                 timestamp: new Date().toISOString(),
               }),
+          });
+        }
+        if (url.endsWith("/api/runs")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve([runSummary]),
+          });
+        }
+        if (url.endsWith(`/api/runs/${sampleRun.id}`)) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(sampleRun),
           });
         }
         return Promise.resolve({
@@ -153,5 +178,25 @@ describe("App", () => {
     expect(await screen.findByText("Postgres")).toBeInTheDocument();
     expect(await screen.findAllByText("3 lots")).toHaveLength(2);
     expect(await screen.findByText("5 events")).toBeInTheDocument();
+  });
+
+  it("renders persisted runs and audit navigation", async () => {
+    render(<App />);
+
+    expect(await screen.findByText("API online")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Runs" }));
+
+    expect(await screen.findByText("Persisted runs")).toBeInTheDocument();
+    expect(screen.getByText("143002-2026")).toBeInTheDocument();
+    expect(screen.getByText("waiting for human")).toBeInTheDocument();
+    expect(screen.getAllByText("5 events").length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Audit" }));
+
+    expect(await screen.findByText("Audit trail")).toBeInTheDocument();
+    expect(screen.getByText("schema.validated")).toBeInTheDocument();
+    expect(screen.getByText("review.pending")).toBeInTheDocument();
+    expect(screen.getAllByText("5 events").length).toBeGreaterThanOrEqual(1);
   });
 });

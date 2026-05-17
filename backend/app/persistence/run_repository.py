@@ -1,8 +1,9 @@
 from datetime import datetime
 
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
 
-from app.domains.runs import AuditEvent, DemoRun
+from app.domains.runs import AuditEvent, DemoRun, RunSummary
 from app.persistence.models import AuditEventRecord, WorkflowRunRecord
 
 
@@ -46,12 +47,27 @@ class RunRepository:
         self.session.commit()
         return self.get_run(run_id)
 
+    def list_runs(self) -> list[RunSummary]:
+        records = self.session.scalars(
+            select(WorkflowRunRecord)
+            .options(selectinload(WorkflowRunRecord.audit_events))
+            .order_by(WorkflowRunRecord.created_at.desc())
+        ).all()
+        return [self._summary_from_record(record) for record in records]
+
     def get_run(self, run_id: str) -> DemoRun:
-        record = self.session.get(WorkflowRunRecord, run_id)
+        record = self.session.get(
+            WorkflowRunRecord,
+            run_id,
+            options=[selectinload(WorkflowRunRecord.audit_events)],
+        )
         if record is None:
             msg = f"Workflow run not found: {run_id}"
             raise LookupError(msg)
 
+        return self._run_from_record(record)
+
+    def _run_from_record(self, record: WorkflowRunRecord) -> DemoRun:
         events = [
             AuditEvent(
                 id=event.id,
@@ -80,3 +96,19 @@ class RunRepository:
             }
         )
 
+    def _summary_from_record(self, record: WorkflowRunRecord) -> RunSummary:
+        document = record.document
+        return RunSummary.model_validate(
+            {
+                "id": record.id,
+                "domain": record.domain,
+                "status": record.status,
+                "created_at": record.created_at,
+                "current_step": record.current_step,
+                "document_title": record.document_title,
+                "operator_name": record.operator_name,
+                "publication_number": document["publication_number"],
+                "lot_count": document["lot_count"],
+                "audit_event_count": len(record.audit_events),
+            }
+        )

@@ -45,6 +45,21 @@ class DemoRun(BaseModel):
     action_payload: dict[str, object] | None
 
 
+class RunSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    domain: RunDomain
+    status: RunStatus
+    created_at: datetime
+    current_step: str
+    document_title: str
+    operator_name: str
+    publication_number: str
+    lot_count: int
+    audit_event_count: int
+
+
 class RunDocument(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

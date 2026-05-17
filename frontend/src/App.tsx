@@ -101,13 +101,28 @@ type DemoRun = {
   action_payload: Record<string, unknown> | null;
 };
 
+type RunSummary = {
+  id: string;
+  domain: "procurement" | "legal";
+  status: string;
+  created_at: string;
+  current_step: string;
+  document_title: string;
+  operator_name: string;
+  publication_number: string;
+  lot_count: number;
+  audit_event_count: number;
+};
+
+type ViewId = "workbench" | "runs" | "evals" | "audit";
+
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
 
-const navItems = [
-  { label: "Workbench", icon: PanelLeft, active: true },
-  { label: "Runs", icon: Activity, active: false },
-  { label: "Evals", icon: Gauge, active: false },
-  { label: "Audit", icon: ClipboardCheck, active: false },
+const navConfig: { id: ViewId; label: string; icon: LucideIcon }[] = [
+  { id: "workbench", label: "Workbench", icon: PanelLeft },
+  { id: "runs", label: "Runs", icon: Activity },
+  { id: "evals", label: "Evals", icon: Gauge },
+  { id: "audit", label: "Audit", icon: ClipboardCheck },
 ];
 
 const fallbackWorkflowSteps: WorkflowStep[] = [
@@ -122,6 +137,9 @@ const fallbackWorkflowSteps: WorkflowStep[] = [
 export function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [run, setRun] = useState<DemoRun | null>(null);
+  const [runs, setRuns] = useState<RunSummary[]>([]);
+  const [activeView, setActiveView] = useState<ViewId>("workbench");
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -140,9 +158,16 @@ export function App() {
           healthResponse.json() as Promise<Health>,
           runResponse.json() as Promise<DemoRun>,
         ]);
+        const runsResponse = await fetch(`${apiBaseUrl}/api/runs`);
+        if (!runsResponse.ok) {
+          throw new Error("Run history returned a non-OK response.");
+        }
+        const runsPayload = (await runsResponse.json()) as RunSummary[];
         if (!cancelled) {
           setHealth(healthPayload);
           setRun(runPayload);
+          setRuns(runsPayload);
+          setSelectedRunId(runPayload.id);
           setApiError(null);
         }
       } catch (error) {
@@ -159,6 +184,22 @@ export function App() {
     };
   }, []);
 
+  async function loadRunDetail(runId: string) {
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/runs/${runId}`);
+      if (!response.ok) {
+        throw new Error("Run detail returned a non-OK response.");
+      }
+      const payload = (await response.json()) as DemoRun;
+      setRun(payload);
+      setSelectedRunId(payload.id);
+      setActiveView("workbench");
+      setApiError(null);
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "API unavailable");
+    }
+  }
+
   const healthLabel = useMemo(() => {
     if (apiError) return "API offline";
     if (!health) return "Checking API";
@@ -169,6 +210,7 @@ export function App() {
   const lots = run?.extracted_notice?.lots ?? [];
   const validation = run?.extracted_notice?.validation;
   const firstEvidence = run?.evidence?.[0];
+  const navItems = navConfig.map((item) => ({ ...item, active: item.id === activeView }));
 
   return (
     <main className="min-h-screen bg-canvas text-ink">
@@ -192,6 +234,7 @@ export function App() {
                     ? "bg-[#eef4ff] font-medium text-accent"
                     : "text-muted hover:bg-[#f6f8fb] hover:text-ink"
                 }`}
+                onClick={() => setActiveView(item.id)}
                 type="button"
               >
                 <item.icon size={17} />
@@ -228,93 +271,105 @@ export function App() {
             </div>
           </header>
 
-          <div className="grid flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[320px_1fr] 2xl:grid-cols-[320px_1fr_360px]">
-            <Panel title="Document" icon={FileText}>
-              <div className="rounded-md border border-line bg-[#f8fafc] p-4">
-                <p className="text-sm font-semibold">
-                  {run?.document_title ?? "Loading sample run"}
-                </p>
-                <p className="mt-2 text-sm leading-6 text-muted">
-                  {run?.extracted_notice?.buyer.name ?? "Swissgrid AG - Engineering & Construction"}
-                </p>
-              </div>
-              <dl className="mt-4 space-y-3 text-sm">
-                <Meta label="Publication" value={run?.document?.publication_number ?? "143002-2026"} />
-                <Meta label="Parser" value={run?.document?.parser ?? "pymupdf+cleanup"} />
-                <Meta label="Pages" value={formatNullable(run?.document?.page_count)} />
-                <Meta label="Source" value={run?.document?.source_available ? "local PDF" : "fixture"} />
-                <Meta label="Lots" value={`${run?.document?.lot_count ?? (lots.length || 3)}`} />
-              </dl>
-            </Panel>
-
-            <Panel title="Workflow Graph" icon={GitBranch}>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-                {workflowSteps.map((step) => (
-                  <WorkflowNode key={step.id} label={step.label} state={step.state} />
-                ))}
-              </div>
-              <div className="mt-5 rounded-md border border-line bg-[#fbfcfe] p-4">
-                <div className="mb-3 flex items-center gap-2 text-sm font-medium">
-                  <Play size={16} />
-                  Current step: {run?.current_step ?? "loading"}
+          {activeView === "workbench" ? (
+            <div className="grid flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[320px_1fr] 2xl:grid-cols-[320px_1fr_360px]">
+              <Panel title="Document" icon={FileText}>
+                <div className="rounded-md border border-line bg-[#f8fafc] p-4">
+                  <p className="text-sm font-semibold">
+                    {run?.document_title ?? "Loading sample run"}
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-muted">
+                    {run?.extracted_notice?.buyer.name ?? "Swissgrid AG - Engineering & Construction"}
+                  </p>
                 </div>
-                <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
-                  <Metric label="Schema" value={validation?.schema_valid ? "valid" : "pending"} />
-                  <Metric label="Notice type" value={run?.extracted_notice?.project.procedure_type ?? "open"} />
-                  <Metric label="Main CPV" value={run?.extracted_notice?.project.main_cpv ?? "45232210"} />
-                </div>
-              </div>
-              {firstEvidence ? (
-                <div className="mt-5 rounded-md border border-line bg-[#fbfcfe] p-4 text-sm">
-                  <div className="mb-2 flex items-center gap-2 font-medium">
-                    <SearchCheck size={16} />
-                    {firstEvidence.label}
-                  </div>
-                  <p className="leading-6 text-muted">{firstEvidence.text}</p>
-                </div>
-              ) : null}
-            </Panel>
-
-            <div className="lg:col-span-2 2xl:col-span-1">
-              <Panel title="Review & Action" icon={ShieldCheck}>
-                <div className="space-y-3">
-                  <ReviewItem
-                    icon={CheckCircle2}
-                    label="Schema"
-                    tone={validation?.schema_valid ? "success" : "neutral"}
-                    value={validation?.schema_valid ? "valid" : "pending"}
-                  />
-                  <ReviewItem
-                    icon={Braces}
-                    label="Provider"
-                    tone="success"
-                    value={validation?.provider ?? "fake"}
-                  />
-                  <ReviewItem
-                    icon={Layers3}
-                    label="Extraction"
-                    tone="success"
-                    value={`${lots.length || 3} lots`}
-                  />
-                  <ReviewItem
-                    icon={Database}
-                    label="Persistence"
-                    tone="neutral"
-                    value="Postgres"
-                  />
-                  <ReviewItem
-                    icon={Lock}
-                    label="Action"
-                    tone="warning"
-                    value={run?.action_payload ? "ready" : "disabled"}
-                  />
-                </div>
-                <button className="mt-5 w-full rounded-md bg-ink px-4 py-2.5 text-sm font-medium text-white" disabled type="button">
-                  Approve action disabled
-                </button>
+                <dl className="mt-4 space-y-3 text-sm">
+                  <Meta label="Publication" value={run?.document?.publication_number ?? "143002-2026"} />
+                  <Meta label="Parser" value={run?.document?.parser ?? "pymupdf+cleanup"} />
+                  <Meta label="Pages" value={formatNullable(run?.document?.page_count)} />
+                  <Meta label="Source" value={run?.document?.source_available ? "local PDF" : "fixture"} />
+                  <Meta label="Lots" value={`${run?.document?.lot_count ?? (lots.length || 3)}`} />
+                </dl>
               </Panel>
+
+              <Panel title="Workflow Graph" icon={GitBranch}>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+                  {workflowSteps.map((step) => (
+                    <WorkflowNode key={step.id} label={step.label} state={step.state} />
+                  ))}
+                </div>
+                <div className="mt-5 rounded-md border border-line bg-[#fbfcfe] p-4">
+                  <div className="mb-3 flex items-center gap-2 text-sm font-medium">
+                    <Play size={16} />
+                    Current step: {run?.current_step ?? "loading"}
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
+                    <Metric label="Schema" value={validation?.schema_valid ? "valid" : "pending"} />
+                    <Metric label="Notice type" value={run?.extracted_notice?.project.procedure_type ?? "open"} />
+                    <Metric label="Main CPV" value={run?.extracted_notice?.project.main_cpv ?? "45232210"} />
+                  </div>
+                </div>
+                {firstEvidence ? (
+                  <div className="mt-5 rounded-md border border-line bg-[#fbfcfe] p-4 text-sm">
+                    <div className="mb-2 flex items-center gap-2 font-medium">
+                      <SearchCheck size={16} />
+                      {firstEvidence.label}
+                    </div>
+                    <p className="leading-6 text-muted">{firstEvidence.text}</p>
+                  </div>
+                ) : null}
+              </Panel>
+
+              <div className="lg:col-span-2 2xl:col-span-1">
+                <Panel title="Review & Action" icon={ShieldCheck}>
+                  <div className="space-y-3">
+                    <ReviewItem
+                      icon={CheckCircle2}
+                      label="Schema"
+                      tone={validation?.schema_valid ? "success" : "neutral"}
+                      value={validation?.schema_valid ? "valid" : "pending"}
+                    />
+                    <ReviewItem
+                      icon={Braces}
+                      label="Provider"
+                      tone="success"
+                      value={validation?.provider ?? "fake"}
+                    />
+                    <ReviewItem
+                      icon={Layers3}
+                      label="Extraction"
+                      tone="success"
+                      value={`${lots.length || 3} lots`}
+                    />
+                    <ReviewItem
+                      icon={Database}
+                      label="Persistence"
+                      tone="neutral"
+                      value="Postgres"
+                    />
+                    <ReviewItem
+                      icon={Lock}
+                      label="Action"
+                      tone="warning"
+                      value={run?.action_payload ? "ready" : "disabled"}
+                    />
+                  </div>
+                  <button className="mt-5 w-full rounded-md bg-ink px-4 py-2.5 text-sm font-medium text-white" disabled type="button">
+                    Approve action disabled
+                  </button>
+                </Panel>
+              </div>
             </div>
-          </div>
+          ) : activeView === "runs" ? (
+            <RunsView
+              runs={runs}
+              selectedRunId={selectedRunId}
+              onSelect={(runId) => void loadRunDetail(runId)}
+            />
+          ) : activeView === "audit" ? (
+            <AuditView run={run} />
+          ) : (
+            <PlaceholderView />
+          )}
 
           <footer className="border-t border-line bg-panel px-6 py-3">
             <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2 xl:grid-cols-4">
@@ -327,6 +382,108 @@ export function App() {
         </section>
       </div>
     </main>
+  );
+}
+
+function RunsView({
+  runs,
+  selectedRunId,
+  onSelect,
+}: {
+  runs: RunSummary[];
+  selectedRunId: string | null;
+  onSelect: (runId: string) => void;
+}) {
+  return (
+    <div className="flex-1 p-4">
+      <Panel title="Persisted runs" icon={Activity}>
+        <div className="overflow-hidden rounded-md border border-line">
+          <div className="grid grid-cols-[1fr_120px_100px] gap-3 bg-[#f8fafc] px-4 py-3 text-xs font-medium uppercase tracking-wide text-muted md:grid-cols-[1fr_140px_100px_110px_110px]">
+            <span>Run</span>
+            <span>Publication</span>
+            <span>Status</span>
+            <span className="hidden md:block">Lots</span>
+            <span className="hidden md:block">Audit</span>
+          </div>
+          {runs.length > 0 ? (
+            <div className="divide-y divide-line">
+              {runs.map((item) => (
+                <button
+                  key={item.id}
+                  className={`grid w-full grid-cols-[1fr_120px_100px] gap-3 px-4 py-4 text-left text-sm transition hover:bg-[#f6f8fb] md:grid-cols-[1fr_140px_100px_110px_110px] ${
+                    item.id === selectedRunId ? "bg-[#eef4ff]" : "bg-panel"
+                  }`}
+                  onClick={() => onSelect(item.id)}
+                  type="button"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{item.document_title}</span>
+                    <span className="mt-1 block text-xs text-muted">
+                      {item.operator_name} - {item.current_step}
+                    </span>
+                  </span>
+                  <span className="font-medium">{item.publication_number}</span>
+                  <span className="text-muted">{item.status.replaceAll("_", " ")}</span>
+                  <span className="hidden text-muted md:block">{item.lot_count} lots</span>
+                  <span className="hidden text-muted md:block">{item.audit_event_count} events</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="px-4 py-8 text-sm text-muted">No persisted runs loaded.</div>
+          )}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function AuditView({ run }: { run: DemoRun | null }) {
+  const events = run?.audit_events ?? [];
+
+  return (
+    <div className="flex-1 p-4">
+      <Panel title="Audit trail" icon={ClipboardCheck}>
+        <div className="mb-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
+          <Metric label="Run" value={run?.document.publication_number ?? "not loaded"} />
+          <Metric label="Status" value={run?.status.replaceAll("_", " ") ?? "pending"} />
+          <Metric label="Events" value={`${events.length} events`} />
+        </div>
+        <div className="space-y-3">
+          {events.map((event, index) => (
+            <div key={event.id} className="rounded-md border border-line bg-[#fbfcfe] p-4">
+              <div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="flex size-7 items-center justify-center rounded-md bg-[#eef4ff] text-xs font-semibold text-accent">
+                    {index + 1}
+                  </span>
+                  <span className="font-semibold">{event.event_type}</span>
+                </div>
+                <span className="text-xs text-muted">{event.actor}</span>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-muted">{event.message}</p>
+            </div>
+          ))}
+          {events.length === 0 ? (
+            <div className="rounded-md border border-line bg-[#fbfcfe] p-6 text-sm text-muted">
+              No audit events loaded.
+            </div>
+          ) : null}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function PlaceholderView() {
+  return (
+    <div className="flex-1 p-4">
+      <Panel title="Evals" icon={AlertTriangle}>
+        <div className="rounded-md border border-line bg-[#fbfcfe] p-6 text-sm text-muted">
+          Evaluation runs stay parked until the deterministic procurement review path is useful end to end.
+        </div>
+      </Panel>
+    </div>
   );
 }
 
