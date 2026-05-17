@@ -112,6 +112,16 @@ const sampleRun = {
   action_payload: null,
 };
 
+const createdRun = {
+  ...sampleRun,
+  id: "22222222-3333-4444-8555-666666666666",
+  created_at: "2026-05-17T09:00:00+02:00",
+  audit_events: sampleRun.audit_events.map((event) => ({
+    ...event,
+    id: `22222222-3333-4444-8555-666666666666-${event.event_type}`,
+  })),
+};
+
 const runSummary = {
   id: sampleRun.id,
   domain: sampleRun.domain,
@@ -125,11 +135,19 @@ const runSummary = {
   audit_event_count: sampleRun.audit_events.length,
 };
 
+const createdRunSummary = {
+  ...runSummary,
+  id: createdRun.id,
+  created_at: createdRun.created_at,
+};
+
 describe("App", () => {
   beforeEach(() => {
+    let runSummaries = [runSummary];
+
     vi.stubGlobal(
       "fetch",
-      vi.fn((url: string) => {
+      vi.fn((url: string, init?: RequestInit) => {
         if (url.endsWith("/health")) {
           return Promise.resolve({
             ok: true,
@@ -143,16 +161,29 @@ describe("App", () => {
               }),
           });
         }
+        if (url.endsWith("/api/runs") && init?.method === "POST") {
+          runSummaries = [createdRunSummary, runSummary];
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(createdRun),
+          });
+        }
         if (url.endsWith("/api/runs")) {
           return Promise.resolve({
             ok: true,
-            json: () => Promise.resolve([runSummary]),
+            json: () => Promise.resolve(runSummaries),
           });
         }
         if (url.endsWith(`/api/runs/${sampleRun.id}`)) {
           return Promise.resolve({
             ok: true,
             json: () => Promise.resolve(sampleRun),
+          });
+        }
+        if (url.endsWith(`/api/runs/${createdRun.id}`)) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(createdRun),
           });
         }
         return Promise.resolve({
@@ -198,5 +229,21 @@ describe("App", () => {
     expect(screen.getByText("schema.validated")).toBeInTheDocument();
     expect(screen.getByText("review.pending")).toBeInTheDocument();
     expect(screen.getAllByText("5 events").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("creates a new fixture-backed run and refreshes history", async () => {
+    render(<App />);
+
+    expect(await screen.findByText("API online")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "New run" }));
+
+    expect(await screen.findByText("Postgres")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Runs" }));
+
+    expect(await screen.findByText("22222222 - Demo Operator - review")).toBeInTheDocument();
+    expect(screen.getByText("11111111 - Demo Operator - review")).toBeInTheDocument();
+    expect(screen.getAllByText("143002-2026")).toHaveLength(2);
   });
 });

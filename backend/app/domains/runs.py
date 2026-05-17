@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import StrEnum
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict
 
@@ -12,6 +12,9 @@ from app.domains.procurement.schemas import (
     ProcurementNotice,
     WorkflowState,
 )
+
+SAMPLE_RUN_ID = UUID("11111111-2222-4333-8444-555555555555")
+SAMPLE_RUN_TIMESTAMP = datetime.fromisoformat("2026-05-17T08:00:00+02:00")
 
 
 class RunDomain(StrEnum):
@@ -93,6 +96,9 @@ class AuditEvent(BaseModel):
 async def build_demo_run(
     provider: ModelProvider,
     operator_name: str = "Demo Operator",
+    run_id: UUID = SAMPLE_RUN_ID,
+    timestamp: datetime = SAMPLE_RUN_TIMESTAMP,
+    audit_event_id_prefix: str = "",
 ) -> DemoRun:
     parsed_document = parse_ted_143002_pdf()
     model_response = await provider.generate_structured(
@@ -109,10 +115,9 @@ async def build_demo_run(
 
     publication_number = notice.header.publication_number
     document_title = notice.project.title["FRA"]
-    timestamp = datetime.fromisoformat("2026-05-17T08:00:00+02:00")
 
     return DemoRun(
-        id=UUID("11111111-2222-4333-8444-555555555555"),
+        id=run_id,
         domain=RunDomain.PROCUREMENT,
         status=RunStatus.WAITING_FOR_HUMAN,
         created_at=timestamp,
@@ -140,35 +145,35 @@ async def build_demo_run(
         evidence=notice.evidence,
         audit_events=[
             AuditEvent(
-                id="evt-run-created",
+                id=f"{audit_event_id_prefix}evt-run-created",
                 occurred_at=timestamp,
                 actor=operator_name,
                 event_type="run.created",
                 message=f"Deterministic procurement run created for TED {publication_number}.",
             ),
             AuditEvent(
-                id="evt-pdf-parsed",
+                id=f"{audit_event_id_prefix}evt-pdf-parsed",
                 occurred_at=timestamp,
                 actor="system",
                 event_type="document.parsed",
                 message="PyMuPDF parser completed when the local TED PDF was available.",
             ),
             AuditEvent(
-                id="evt-fake-extraction",
+                id=f"{audit_event_id_prefix}evt-fake-extraction",
                 occurred_at=timestamp,
                 actor="fake-provider",
                 event_type="extraction.completed",
                 message="FakeProvider returned the committed procurement.notice.v1 fixture.",
             ),
             AuditEvent(
-                id="evt-schema-validated",
+                id=f"{audit_event_id_prefix}evt-schema-validated",
                 occurred_at=timestamp,
                 actor="system",
                 event_type="schema.validated",
                 message="Pydantic validation passed for procurement.notice.v1.",
             ),
             AuditEvent(
-                id="evt-review-pending",
+                id=f"{audit_event_id_prefix}evt-review-pending",
                 occurred_at=timestamp,
                 actor="system",
                 event_type="review.pending",
@@ -176,4 +181,18 @@ async def build_demo_run(
             ),
         ],
         action_payload=None,
+    )
+
+
+async def build_new_demo_run(
+    provider: ModelProvider,
+    operator_name: str = "Demo Operator",
+) -> DemoRun:
+    run_id = uuid4()
+    return await build_demo_run(
+        provider=provider,
+        operator_name=operator_name,
+        run_id=run_id,
+        timestamp=datetime.now(timezone.utc),
+        audit_event_id_prefix=f"{run_id}-",
     )

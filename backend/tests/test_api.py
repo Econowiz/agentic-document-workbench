@@ -94,6 +94,32 @@ def test_run_list_endpoint_returns_persisted_summary() -> None:
     assert body[0]["audit_event_count"] == 5
 
 
+def test_create_run_endpoint_persists_new_fixture_backed_run() -> None:
+    install_sqlite_override()
+
+    try:
+        sample = client.get("/api/runs/sample")
+        created = client.post("/api/runs")
+        listed = client.get("/api/runs")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert sample.status_code == 200
+    assert created.status_code == 201
+    created_body = created.json()
+    assert created_body["id"] != SAMPLE_RUN_ID
+    assert created_body["status"] == "waiting_for_human"
+    assert created_body["document"]["publication_number"] == "143002-2026"
+    assert created_body["document"]["lot_count"] == 3
+    assert len(created_body["audit_events"]) == 5
+    assert all(event["id"].startswith(f"{created_body['id']}-") for event in created_body["audit_events"])
+
+    listed_body = listed.json()
+    assert listed.status_code == 200
+    assert len(listed_body) == 2
+    assert {item["id"] for item in listed_body} == {SAMPLE_RUN_ID, created_body["id"]}
+
+
 def test_run_detail_endpoint_returns_persisted_run() -> None:
     install_sqlite_override()
 

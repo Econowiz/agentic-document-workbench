@@ -13,6 +13,7 @@ import {
   Lock,
   PanelLeft,
   Play,
+  Plus,
   SearchCheck,
   ShieldCheck,
 } from "lucide-react";
@@ -140,7 +141,16 @@ export function App() {
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [activeView, setActiveView] = useState<ViewId>("workbench");
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [creatingRun, setCreatingRun] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+
+  async function fetchRunSummaries() {
+    const runsResponse = await fetch(`${apiBaseUrl}/api/runs`);
+    if (!runsResponse.ok) {
+      throw new Error("Run history returned a non-OK response.");
+    }
+    return (await runsResponse.json()) as RunSummary[];
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -158,11 +168,7 @@ export function App() {
           healthResponse.json() as Promise<Health>,
           runResponse.json() as Promise<DemoRun>,
         ]);
-        const runsResponse = await fetch(`${apiBaseUrl}/api/runs`);
-        if (!runsResponse.ok) {
-          throw new Error("Run history returned a non-OK response.");
-        }
-        const runsPayload = (await runsResponse.json()) as RunSummary[];
+        const runsPayload = await fetchRunSummaries();
         if (!cancelled) {
           setHealth(healthPayload);
           setRun(runPayload);
@@ -197,6 +203,27 @@ export function App() {
       setApiError(null);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "API unavailable");
+    }
+  }
+
+  async function createRun() {
+    setCreatingRun(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/runs`, { method: "POST" });
+      if (!response.ok) {
+        throw new Error("Run creation returned a non-OK response.");
+      }
+      const payload = (await response.json()) as DemoRun;
+      const runsPayload = await fetchRunSummaries();
+      setRun(payload);
+      setRuns(runsPayload);
+      setSelectedRunId(payload.id);
+      setActiveView("workbench");
+      setApiError(null);
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "API unavailable");
+    } finally {
+      setCreatingRun(false);
     }
   }
 
@@ -259,6 +286,15 @@ export function App() {
               <h2 className="text-lg font-semibold">TED multi-lot review run</h2>
             </div>
             <div className="flex items-center gap-3">
+              <button
+                className="flex items-center gap-2 rounded-md bg-ink px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-muted"
+                disabled={creatingRun}
+                onClick={() => void createRun()}
+                type="button"
+              >
+                <Plus size={16} />
+                {creatingRun ? "Creating" : "New run"}
+              </button>
               <div className="flex rounded-md border border-line bg-[#f7f9fc] p-1">
                 <button className="rounded bg-panel px-3 py-1.5 text-sm font-medium shadow-panel" type="button">
                   Procurement
@@ -419,7 +455,7 @@ function RunsView({
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{item.document_title}</span>
                     <span className="mt-1 block text-xs text-muted">
-                      {item.operator_name} - {item.current_step}
+                      {shortRunId(item.id)} - {item.operator_name} - {item.current_step}
                     </span>
                   </span>
                   <span className="font-medium">{item.publication_number}</span>
@@ -489,6 +525,10 @@ function PlaceholderView() {
 
 function formatNullable(value: number | null | undefined) {
   return value == null ? "not loaded" : `${value}`;
+}
+
+function shortRunId(runId: string) {
+  return runId.slice(0, 8);
 }
 
 function StatusPill({ error, label }: { error: boolean; label: string }) {
