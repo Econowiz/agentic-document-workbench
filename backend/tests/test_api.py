@@ -170,6 +170,38 @@ def test_upload_run_endpoint_rejects_non_pdf(tmp_path, monkeypatch) -> None:
     assert response.json()["detail"] == "Only PDF uploads are supported."
 
 
+def test_review_correction_updates_notice_and_audit_trail() -> None:
+    install_sqlite_override()
+
+    try:
+        client.get("/api/runs/sample")
+        response = client.post(
+            f"/api/runs/{SAMPLE_RUN_ID}/review/correction",
+            json={
+                "field": "submission_deadline_time",
+                "corrected_value": "23:00:00 Europe/Zurich confirmed",
+                "note": "Reviewer resolved conflicting timezone wording.",
+            },
+        )
+        listed = client.get("/api/runs")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["current_step"] == "action"
+    assert body["workflow_steps"][4] == {"id": "review", "label": "Review", "state": "complete"}
+    assert body["workflow_steps"][5] == {"id": "action", "label": "Action", "state": "active"}
+    assert {
+        lot["submission_deadline_time"]
+        for lot in body["extracted_notice"]["lots"]
+    } == {"23:00:00 Europe/Zurich confirmed"}
+    assert body["evidence"][-1]["label"] == "Human correction"
+    assert body["audit_events"][-1]["event_type"] == "human_review.correction_applied"
+    assert body["audit_events"][-1]["actor"] == "Demo Operator"
+    assert listed.json()[0]["audit_event_count"] == 6
+
+
 def test_run_detail_endpoint_returns_persisted_run() -> None:
     install_sqlite_override()
 

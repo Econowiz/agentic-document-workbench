@@ -144,6 +144,7 @@ export function App() {
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [creatingRun, setCreatingRun] = useState(false);
   const [uploadingRun, setUploadingRun] = useState(false);
+  const [correctingReview, setCorrectingReview] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -256,6 +257,36 @@ export function App() {
     }
   }
 
+  async function applyDeadlineCorrection() {
+    if (!run) return;
+
+    setCorrectingReview(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/runs/${run.id}/review/correction`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          field: "submission_deadline_time",
+          corrected_value: "23:00:00 Europe/Zurich confirmed",
+          note: "Reviewer resolved conflicting timezone wording in the source notice.",
+        }),
+      });
+      if (!response.ok) {
+        throw new Error("Review correction returned a non-OK response.");
+      }
+      const payload = (await response.json()) as DemoRun;
+      const runsPayload = await fetchRunSummaries();
+      setRun(payload);
+      setRuns(runsPayload);
+      setSelectedRunId(payload.id);
+      setApiError(null);
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "API unavailable");
+    } finally {
+      setCorrectingReview(false);
+    }
+  }
+
   const healthLabel = useMemo(() => {
     if (apiError) return "API offline";
     if (!health) return "Checking API";
@@ -267,6 +298,10 @@ export function App() {
   const validation = run?.extracted_notice?.validation;
   const firstEvidence = run?.evidence?.[0];
   const navItems = navConfig.map((item) => ({ ...item, active: item.id === activeView }));
+  const deadlineTime = lots[0]?.submission_deadline_time ?? "not loaded";
+  const correctionApplied = Boolean(
+    run?.audit_events.some((event) => event.event_type === "human_review.correction_applied"),
+  );
 
   return (
     <main className="min-h-screen bg-canvas text-ink">
@@ -438,6 +473,29 @@ export function App() {
                       tone="warning"
                       value={run?.action_payload ? "ready" : "disabled"}
                     />
+                  </div>
+                  <div className="mt-4 rounded-md border border-[#ffd7bd] bg-[#fff8f2] p-3 text-sm">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="font-medium text-ink">Deadline review</p>
+                        <p className="mt-1 text-xs text-muted">{deadlineTime}</p>
+                      </div>
+                      <span className="rounded bg-panel px-2 py-1 text-xs font-medium text-warning">
+                        {correctionApplied ? "corrected" : "needs review"}
+                      </span>
+                    </div>
+                    <button
+                      className="mt-3 w-full rounded-md border border-line bg-panel px-3 py-2 text-sm font-medium text-ink disabled:cursor-not-allowed disabled:text-muted"
+                      disabled={!run || correctionApplied || correctingReview}
+                      onClick={() => void applyDeadlineCorrection()}
+                      type="button"
+                    >
+                      {correctionApplied
+                        ? "Correction applied"
+                        : correctingReview
+                          ? "Applying correction"
+                          : "Apply deadline correction"}
+                    </button>
                   </div>
                   <button className="mt-5 w-full rounded-md bg-ink px-4 py-2.5 text-sm font-medium text-white" disabled type="button">
                     Approve action disabled

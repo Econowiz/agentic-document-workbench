@@ -136,6 +136,45 @@ const uploadedRun = {
   })),
 };
 
+const correctedRun = {
+  ...sampleRun,
+  current_step: "action",
+  workflow_steps: [
+    { id: "uploaded", label: "Uploaded", state: "complete" },
+    { id: "parsed", label: "Parsed", state: "complete" },
+    { id: "normalized", label: "Normalized", state: "complete" },
+    { id: "validated", label: "Validated", state: "complete" },
+    { id: "review", label: "Review", state: "complete" },
+    { id: "action", label: "Action", state: "active" },
+  ],
+  extracted_notice: {
+    ...sampleRun.extracted_notice,
+    lots: sampleRun.extracted_notice.lots.map((lot) => ({
+      ...lot,
+      submission_deadline_time: "23:00:00 Europe/Zurich confirmed",
+    })),
+  },
+  evidence: [
+    ...sampleRun.evidence,
+    {
+      id: "ev-human-correction-4",
+      label: "Human correction",
+      page: 0,
+      text: "Demo Operator corrected submission deadline time.",
+    },
+  ],
+  audit_events: [
+    ...sampleRun.audit_events,
+    {
+      id: `${sampleRun.id}-evt-human-correction-6`,
+      occurred_at: "2026-05-17T10:30:00+02:00",
+      actor: "Demo Operator",
+      event_type: "human_review.correction_applied",
+      message: "Reviewer corrected submission_deadline_time.",
+    },
+  ],
+};
+
 const runSummary = {
   id: sampleRun.id,
   domain: sampleRun.domain,
@@ -161,9 +200,16 @@ const uploadedRunSummary = {
   created_at: uploadedRun.created_at,
 };
 
+const correctedRunSummary = {
+  ...runSummary,
+  current_step: correctedRun.current_step,
+  audit_event_count: correctedRun.audit_events.length,
+};
+
 describe("App", () => {
   beforeEach(() => {
     let runSummaries = [runSummary];
+    let selectedSampleRun = sampleRun;
 
     vi.stubGlobal(
       "fetch",
@@ -195,6 +241,14 @@ describe("App", () => {
             json: () => Promise.resolve(uploadedRun),
           });
         }
+        if (url.endsWith(`/api/runs/${sampleRun.id}/review/correction`) && init?.method === "POST") {
+          selectedSampleRun = correctedRun;
+          runSummaries = [correctedRunSummary];
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(correctedRun),
+          });
+        }
         if (url.endsWith("/api/runs")) {
           return Promise.resolve({
             ok: true,
@@ -204,7 +258,7 @@ describe("App", () => {
         if (url.endsWith(`/api/runs/${sampleRun.id}`)) {
           return Promise.resolve({
             ok: true,
-            json: () => Promise.resolve(sampleRun),
+            json: () => Promise.resolve(selectedSampleRun),
           });
         }
         if (url.endsWith(`/api/runs/${createdRun.id}`)) {
@@ -298,5 +352,23 @@ describe("App", () => {
     expect(await screen.findByText("33333333 - Demo Operator - review")).toBeInTheDocument();
     expect(screen.getByText("11111111 - Demo Operator - review")).toBeInTheDocument();
     expect(screen.getAllByText("143002-2026")).toHaveLength(2);
+  });
+
+  it("applies a human deadline correction and shows the audit event", async () => {
+    render(<App />);
+
+    expect(await screen.findByText("API online")).toBeInTheDocument();
+    expect(await screen.findByText("needs review")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply deadline correction" }));
+
+    expect(await screen.findByText("Correction applied")).toBeInTheDocument();
+    expect(await screen.findByText("23:00:00 Europe/Zurich confirmed")).toBeInTheDocument();
+    expect(await screen.findByText("Current step: action")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Audit" }));
+
+    expect(await screen.findByText("human_review.correction_applied")).toBeInTheDocument();
+    expect(screen.getAllByText("6 events").length).toBeGreaterThanOrEqual(1);
   });
 });

@@ -3,7 +3,7 @@ from enum import StrEnum
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.model_provider import ModelProvider, ModelRequest
 from app.domains.procurement.parser import REPO_ROOT, parse_ted_pdf
@@ -92,6 +92,14 @@ class AuditEvent(BaseModel):
     actor: str
     event_type: str
     message: str
+
+
+class ReviewCorrection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field: str = Field(pattern="^submission_deadline_time$")
+    corrected_value: str = Field(min_length=1)
+    note: str = Field(min_length=1, max_length=500)
 
 
 async def build_demo_run(
@@ -208,3 +216,46 @@ def format_source_path(source_path: Path) -> str:
         return str(source_path.relative_to(REPO_ROOT))
     except ValueError:
         return str(source_path)
+
+
+def apply_review_correction(
+    run: DemoRun,
+    correction: ReviewCorrection,
+    actor: str,
+    timestamp: datetime | None = None,
+) -> DemoRun:
+    occurred_at = timestamp or datetime.now(timezone.utc)
+    payload = run.model_dump(mode="json")
+
+    for lot in payload["extracted_notice"]["lots"]:
+        lot["submission_deadline_time"] = correction.corrected_value
+
+    for step in payload["workflow_steps"]:
+        if step["id"] == "review":
+            step["state"] = WorkflowState.COMPLETE.value
+        if step["id"] == "action":
+            step["state"] = WorkflowState.ACTIVE.value
+
+    payload["current_step"] = "action"
+    payload["evidence"].append(
+        {
+            "id": f"ev-human-correction-{len(payload['evidence']) + 1}",
+            "label": "Human correction",
+            "page": None,
+            "text": f"{actor} corrected submission deadline time to {correction.corrected_value}. Note: {correction.note}",
+        }
+    )
+    payload["audit_events"].append(
+        {
+            "id": f"{run.id}-evt-human-correction-{len(payload['audit_events']) + 1}",
+            "occurred_at": occurred_at.isoformat(),
+            "actor": actor,
+            "event_type": "human_review.correction_applied",
+            "message": (
+                "Reviewer corrected submission_deadline_time "
+                f"to {correction.corrected_value}: {correction.note}"
+            ),
+        }
+    )
+
+    return DemoRun.model_validate(payload)

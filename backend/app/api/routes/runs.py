@@ -8,7 +8,14 @@ from app.core.database import get_session
 from app.core.model_provider import get_model_provider
 from app.core.settings import get_settings
 from app.core.uploads import store_pdf_upload
-from app.domains.runs import DemoRun, RunSummary, build_demo_run, build_new_demo_run
+from app.domains.runs import (
+    DemoRun,
+    ReviewCorrection,
+    RunSummary,
+    apply_review_correction,
+    build_demo_run,
+    build_new_demo_run,
+)
 from app.persistence.run_repository import RunRepository
 
 router = APIRouter(prefix="/runs", tags=["runs"])
@@ -56,6 +63,27 @@ async def upload_run(
         run_id=run_id,
     )
     return RunRepository(session).upsert_run(run)
+
+
+@router.post("/{run_id}/review/correction", response_model=DemoRun)
+def apply_correction(
+    run_id: UUID,
+    correction: ReviewCorrection,
+    session: Session = Depends(get_session),
+) -> DemoRun:
+    settings = get_settings()
+    repository = RunRepository(session)
+    try:
+        run = repository.get_run(str(run_id))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Run not found") from exc
+
+    corrected = apply_review_correction(
+        run=run,
+        correction=correction,
+        actor=settings.demo_operator_name,
+    )
+    return repository.upsert_run(corrected)
 
 
 @router.get("/{run_id}", response_model=DemoRun)
