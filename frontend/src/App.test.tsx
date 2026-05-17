@@ -544,8 +544,8 @@ describe("App", () => {
     expect(await screen.findByText("API online")).toBeInTheDocument();
     expect(await screen.findByText("143002-2026")).toBeInTheDocument();
     expect(await screen.findByText("Swissgrid AG - Engineering & Construction")).toBeInTheDocument();
-    expect(await screen.findByText("Postgres")).toBeInTheDocument();
-    expect(await screen.findAllByText("3 lots")).toHaveLength(2);
+    expect(await screen.findByText("Run record")).toBeInTheDocument();
+    expect((await screen.findAllByText("3 lots")).length).toBeGreaterThanOrEqual(2);
     expect(await screen.findByText("5 events")).toBeInTheDocument();
   });
 
@@ -563,7 +563,7 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Audit" }));
 
-    expect(await screen.findByText("Audit trail")).toBeInTheDocument();
+    expect((await screen.findAllByText("Audit trail")).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("schema.validated")).toBeInTheDocument();
     expect(screen.getByText("review.pending")).toBeInTheDocument();
     expect(screen.getAllByText("5 events").length).toBeGreaterThanOrEqual(1);
@@ -574,9 +574,9 @@ describe("App", () => {
 
     expect(await screen.findByText("API online")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "New demo run" }));
+    fireEvent.click(screen.getByRole("button", { name: "New sample tender" }));
 
-    expect(await screen.findByText("Postgres")).toBeInTheDocument();
+    expect(await screen.findByText("Run record")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Runs" }));
 
@@ -596,7 +596,7 @@ describe("App", () => {
     });
     fireEvent.change(uploadInput, { target: { files: [file] } });
 
-    expect(await screen.findByText("Postgres")).toBeInTheDocument();
+    expect(await screen.findByText("Run record")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Runs" }));
 
@@ -611,11 +611,11 @@ describe("App", () => {
     expect(await screen.findByText("API online")).toBeInTheDocument();
     expect(await screen.findByText("needs review")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Apply deadline correction" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm deadline" }));
 
-    expect(await screen.findByText("Correction applied")).toBeInTheDocument();
+    expect(await screen.findByText("Deadline confirmed")).toBeInTheDocument();
     expect(await screen.findByText("23:00:00 Europe/Zurich confirmed")).toBeInTheDocument();
-    expect(await screen.findByText("Current step: action")).toBeInTheDocument();
+    expect(await screen.findByText("Current stage: ERP handoff")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Audit" }));
 
@@ -628,19 +628,19 @@ describe("App", () => {
 
     expect(await screen.findByText("API online")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Apply deadline correction" }));
-    expect(await screen.findByText("Correction applied")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm deadline" }));
+    expect(await screen.findByText("Deadline confirmed")).toBeInTheDocument();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Prepare" }));
-    expect((await screen.findAllByText("prepared")).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Prepare ERP payload" }));
+    expect((await screen.findAllByText("payload ready")).length).toBeGreaterThanOrEqual(1);
     expect(await screen.findByText(/Key aaaaaaaaaaaa/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve handoff" }));
     expect((await screen.findAllByText("approved")).length).toBeGreaterThanOrEqual(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Execute" }));
-    expect((await screen.findAllByText("executed")).length).toBeGreaterThanOrEqual(1);
-    expect(await screen.findByText("Current step: completed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Send to ERP" }));
+    expect((await screen.findAllByText("sent")).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByText("Current stage: sent to ERP")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Audit" }));
 

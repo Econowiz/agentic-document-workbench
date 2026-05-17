@@ -1,24 +1,24 @@
 import {
-  Activity,
-  Braces,
-  CheckCircle2,
-  ClipboardCheck,
-  Database,
-  FileText,
-  Gauge,
-  GitBranch,
-  Layers3,
-  ListChecks,
-  Lock,
-  PanelLeft,
-  Play,
-  Plus,
-  SearchCheck,
-  Send,
-  ShieldCheck,
-  Upload,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+  IconActivity,
+  IconBraces,
+  IconCircleCheck,
+  IconClipboardCheck,
+  IconDatabase,
+  IconFileText,
+  IconGauge,
+  IconGitBranch,
+  IconLayersIntersect,
+  IconLayoutSidebar,
+  IconListCheck,
+  IconLock,
+  IconPlayerPlay,
+  IconPlus,
+  IconSearch,
+  IconSend,
+  IconShieldCheck,
+  IconUpload,
+} from "@tabler/icons-react";
+import type { TablerIcon } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -178,22 +178,23 @@ type EvalComparisonRun = {
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
 const defaultEvalCandidateProvider = "fake";
+const iconStroke = 1.8;
 
-const navConfig: { id: ViewId; label: string; icon: LucideIcon }[] = [
-  { id: "workbench", label: "Workbench", icon: PanelLeft },
-  { id: "runs", label: "Runs", icon: Activity },
-  { id: "evals", label: "Evals", icon: Gauge },
-  { id: "audit", label: "Audit", icon: ClipboardCheck },
+const navConfig: { id: ViewId; label: string; icon: TablerIcon }[] = [
+  { id: "workbench", label: "Workbench", icon: IconLayoutSidebar },
+  { id: "runs", label: "Runs", icon: IconActivity },
+  { id: "evals", label: "Evals", icon: IconGauge },
+  { id: "audit", label: "Audit", icon: IconClipboardCheck },
 ];
 
 const fallbackWorkflowSteps: WorkflowStep[] = [
-  { id: "uploaded", label: "Uploaded", state: "pending" },
-  { id: "parsed", label: "Parsed", state: "pending" },
-  { id: "normalized", label: "Normalized", state: "pending" },
-  { id: "validated", label: "Validated", state: "pending" },
-  { id: "review", label: "Review", state: "pending" },
-  { id: "security_scan", label: "Security Scan", state: "pending" },
-  { id: "action", label: "Action", state: "pending" },
+  { id: "uploaded", label: "Tender loaded", state: "pending" },
+  { id: "parsed", label: "Document read", state: "pending" },
+  { id: "normalized", label: "Data cleaned", state: "pending" },
+  { id: "validated", label: "Data checked", state: "pending" },
+  { id: "review", label: "Reviewer check", state: "pending" },
+  { id: "security_scan", label: "Safety check", state: "pending" },
+  { id: "action", label: "ERP handoff", state: "pending" },
 ];
 
 export function App() {
@@ -419,7 +420,9 @@ export function App() {
   const correctionApplied = Boolean(
     run?.audit_events.some((event) => event.event_type === "human_review.correction_applied"),
   );
-  const actionStatus = run?.action_payload?.status ?? "not prepared";
+  const actionStatus = formatActionStatus(run?.action_payload?.status);
+  const safetyStatus = formatSafetyStatus(run?.action_payload?.security_scan.status);
+  const savedStatus = run ? "saved" : "pending";
   const canPrepareAction = Boolean(run && run.status === "ready_for_action" && !run.action_payload);
   const canApproveAction = Boolean(
     run && run.status === "action_prepared" && run.action_payload?.status === "prepared",
@@ -429,15 +432,20 @@ export function App() {
   );
 
   return (
-    <main className="min-h-screen bg-canvas text-ink">
-      <div className="grid min-h-screen grid-cols-1 xl:grid-cols-[248px_1fr]">
-        <aside className="border-b border-line bg-panel px-4 py-5 xl:border-b-0 xl:border-r">
-          <div className="mb-8 flex items-center gap-3">
-            <div className="flex size-9 items-center justify-center rounded-md bg-ink text-white">
-              <GitBranch size={18} />
+    <main className="min-h-screen bg-canvas px-3 py-4 text-ink sm:px-6 lg:px-8">
+      <div className="mx-auto grid min-h-[calc(100vh-2rem)] max-w-[1660px] overflow-hidden rounded-[18px] bg-panel shadow-soft xl:grid-cols-[260px_1fr]">
+        <aside className="border-b border-line bg-[#fbfbfd]/95 px-4 py-5 xl:border-b-0 xl:border-r">
+          <div className="mb-6 flex items-center gap-2">
+            <span className="size-3 rounded-full bg-[#ff5f57]" />
+            <span className="size-3 rounded-full bg-[#febc2e]" />
+            <span className="size-3 rounded-full bg-[#28c840]" />
+          </div>
+          <div className="mb-6 flex items-center gap-3">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-ink text-white shadow-panel">
+              <IconGitBranch size={19} stroke={iconStroke} />
             </div>
             <div>
-              <h1 className="text-sm font-semibold">Agentic Workbench</h1>
+              <h1 className="text-[15px] font-semibold">Agentic Workbench</h1>
               <p className="text-xs text-muted">Vertical 1</p>
             </div>
           </div>
@@ -445,119 +453,150 @@ export function App() {
             {navItems.map((item) => (
               <button
                 key={item.label}
-                className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition ${
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${
                   item.active
-                    ? "bg-[#eef4ff] font-medium text-accent"
-                    : "text-muted hover:bg-[#f6f8fb] hover:text-ink"
+                    ? "bg-[#f1f2f5] font-semibold text-ink shadow-panel"
+                    : "text-[#555969] hover:bg-[#f5f6f8] hover:text-ink"
                 }`}
                 onClick={() => setActiveView(item.id)}
                 type="button"
               >
-                <item.icon size={17} />
+                <item.icon size={18} stroke={iconStroke} />
                 {item.label}
               </button>
             ))}
           </nav>
-          <div className="mt-8 rounded-md border border-line bg-[#fbfcfe] p-3">
-            <p className="text-xs font-medium text-ink">Provider</p>
-            <p className="mt-1 text-xs text-muted">
-              {validation?.provider ?? health?.model_provider ?? "fake"} deterministic
-            </p>
+          <div className="mt-8 rounded-2xl border border-line bg-panel p-4 shadow-panel">
+            <div className="mb-3 flex items-center gap-2">
+              <IconShieldCheck size={18} stroke={iconStroke} className="text-success" />
+              <p className="text-sm font-semibold text-ink">Tender checks</p>
+            </div>
+            <div className="space-y-2 text-xs">
+              <GuardrailStatus label="Data checks" value={validation?.schema_valid ? "passed" : "pending"} tone={validation?.schema_valid ? "success" : "neutral"} />
+              <GuardrailStatus label="Review" value={correctionApplied ? "complete" : "needed"} tone={correctionApplied ? "success" : "warning"} />
+              <GuardrailStatus label="Safety check" value={safetyStatus} tone={run?.action_payload?.security_scan.status === "passed" ? "success" : "neutral"} />
+              <GuardrailStatus label="ERP handoff" value={actionStatus} tone={run?.action_payload?.status === "executed" ? "success" : "neutral"} />
+            </div>
           </div>
         </aside>
 
-        <section className="flex min-w-0 flex-col">
-          <header className="flex min-h-16 flex-col gap-3 border-b border-line bg-panel px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-muted">
-                Procurement Workbench
-              </p>
-              <h2 className="text-lg font-semibold">TED multi-lot review run</h2>
-            </div>
-            <div className="flex items-center gap-3">
-              <input
-                ref={uploadInputRef}
-                accept="application/pdf"
-                aria-label="Upload procurement PDF"
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = "";
-                  if (file) void uploadPdf(file);
-                }}
-                type="file"
-              />
-              <button
-                className="flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-sm font-medium text-ink disabled:cursor-not-allowed disabled:text-muted"
-                disabled={uploadingRun}
-                onClick={() => uploadInputRef.current?.click()}
-                type="button"
-              >
-                <Upload size={16} />
-                {uploadingRun ? "Uploading" : "Upload PDF"}
-              </button>
-              <button
-                className="flex items-center gap-2 rounded-md bg-ink px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-muted"
-                disabled={creatingRun}
-                onClick={() => void createRun()}
-                type="button"
-              >
-                <Plus size={16} />
-                {creatingRun ? "Creating" : "New demo run"}
-              </button>
-              <div className="flex rounded-md border border-line bg-[#f7f9fc] p-1">
-                <button className="rounded bg-panel px-3 py-1.5 text-sm font-medium shadow-panel" type="button">
-                  Procurement
-                </button>
-                <button className="px-3 py-1.5 text-sm text-muted" disabled type="button">
-                  Legal
-                </button>
+        <section className="flex min-w-0 flex-col bg-panel">
+          <header className="border-b border-line bg-panel px-5 py-4">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-wrap items-center gap-5">
+                <span className="border-b-2 border-ink pb-2 text-sm font-semibold">
+                  Tender workbench
+                </span>
+                <span className="pb-2 text-sm text-muted">
+                  Swissgrid multi-lot tender
+                </span>
               </div>
-              <StatusPill error={Boolean(apiError)} label={healthLabel} />
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                <span>Operator: {run?.operator_name ?? "Demo Operator"}</span>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              {activeView === "workbench" ? (
+                <div className="grid flex-1 grid-cols-2 gap-4 md:grid-cols-5">
+                  <TopMetric label="Publication" value={`TED ${shortPublication(run?.document?.publication_number ?? "143002-2026")}`} />
+                  <TopMetric label="Lots" value={`${run?.document?.lot_count ?? (lots.length || 3)}`} suffix="lots" />
+                  <TopMetric label="Data checks" value={validation?.schema_valid ? "passed" : "pending"} />
+                  <TopMetric label="Audit trail" value={`${run?.audit_events?.length ?? 0}`} />
+                  <TopMetric label="ERP handoff" value={actionStatus} />
+                </div>
+              ) : (
+                <div className="flex-1" />
+              )}
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  ref={uploadInputRef}
+                  accept="application/pdf"
+                  aria-label="Upload procurement PDF"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (file) void uploadPdf(file);
+                  }}
+                  type="file"
+                />
+                <button
+                  className="flex items-center gap-2 rounded-xl border border-line bg-panel px-3 py-2 text-sm font-medium text-ink shadow-panel disabled:cursor-not-allowed disabled:text-muted"
+                  disabled={uploadingRun}
+                  onClick={() => uploadInputRef.current?.click()}
+                  type="button"
+                >
+                  <IconUpload size={16} stroke={iconStroke} />
+                  {uploadingRun ? "Uploading" : "Upload PDF"}
+                </button>
+                <button
+                  className="flex items-center gap-2 rounded-xl bg-ink px-3 py-2 text-sm font-semibold text-white shadow-panel disabled:cursor-not-allowed disabled:bg-muted"
+                  disabled={creatingRun}
+                  onClick={() => void createRun()}
+                  type="button"
+                >
+                  <IconPlus size={16} stroke={iconStroke} />
+                  {creatingRun ? "Creating" : "New sample tender"}
+                </button>
+                <div className="flex rounded-xl border border-line bg-[#f7f8fa] p-1">
+                  <button className="rounded-lg bg-panel px-3 py-1.5 text-sm font-semibold shadow-panel" type="button">
+                    Procurement
+                  </button>
+                  <button className="px-3 py-1.5 text-sm text-muted" disabled type="button">
+                    Legal
+                  </button>
+                </div>
+                <StatusPill error={Boolean(apiError)} label={healthLabel} />
+              </div>
             </div>
           </header>
 
           {activeView === "workbench" ? (
-            <div className="grid flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[320px_1fr] 2xl:grid-cols-[320px_1fr_360px]">
-              <Panel title="Document" icon={FileText}>
-                <div className="rounded-md border border-line bg-[#f8fafc] p-4">
-                  <p className="text-sm font-semibold">
+            <div className="grid flex-1 grid-cols-1 gap-4 bg-[#fbfbfc] p-4 lg:grid-cols-[300px_1fr] 2xl:grid-cols-[300px_1fr_340px]">
+              <Panel title="Tender notice" icon={IconFileText}>
+                <div className="rounded-2xl border border-line bg-[#fafbfc] p-4">
+                  <p className="text-sm font-semibold leading-5">
                     {run?.document_title ?? "Loading sample run"}
                   </p>
-                  <p className="mt-2 text-sm leading-6 text-muted">
+                  <p className="mt-3 text-sm leading-6 text-muted">
                     {run?.extracted_notice?.buyer.name ?? "Swissgrid AG - Engineering & Construction"}
                   </p>
                 </div>
                 <dl className="mt-4 space-y-3 text-sm">
                   <Meta label="Publication" value={run?.document?.publication_number ?? "143002-2026"} />
-                  <Meta label="Parser" value={run?.document?.parser ?? "pymupdf+cleanup"} />
+                  <Meta label="Reader" value="PDF text reader" />
                   <Meta label="Pages" value={formatNullable(run?.document?.page_count)} />
-                  <Meta label="Source" value={run?.document?.source_available ? "local PDF" : "fixture"} />
+                  <Meta label="Source" value={run?.document?.source_available ? "source PDF" : "sample data"} />
                   <Meta label="Lots" value={`${run?.document?.lot_count ?? (lots.length || 3)}`} />
                 </dl>
               </Panel>
 
-              <Panel title="Workflow Graph" icon={GitBranch}>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-                  {workflowSteps.map((step) => (
-                    <WorkflowNode key={step.id} label={step.label} state={step.state} />
-                  ))}
+              <Panel title="Tender workflow" icon={IconGitBranch} spacious>
+                <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Current tender run</p>
+                    <h3 className="mt-1 text-xl font-semibold">Review and handoff progress</h3>
+                  </div>
+                  <div className="text-sm text-muted">
+                    {workflowSteps.filter((step) => step.state === "complete").length}/{workflowSteps.length} complete
+                  </div>
                 </div>
-                <div className="mt-5 rounded-md border border-line bg-[#fbfcfe] p-4">
-                  <div className="mb-3 flex items-center gap-2 text-sm font-medium">
-                    <Play size={16} />
-                    Current step: {run?.current_step ?? "loading"}
+                <WorkflowTimeline steps={workflowSteps} />
+                <div className="mt-5 rounded-2xl border border-line bg-[#fbfcfe] p-4">
+                  <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                    <IconPlayerPlay size={16} stroke={iconStroke} />
+                    Current stage: {formatWorkflowStage(run?.current_step)}
                   </div>
                   <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
-                    <Metric label="Schema" value={validation?.schema_valid ? "valid" : "pending"} />
-                    <Metric label="Notice type" value={run?.extracted_notice?.project.procedure_type ?? "open"} />
-                    <Metric label="Main CPV" value={run?.extracted_notice?.project.main_cpv ?? "45232210"} />
+                    <Metric label="Data checks" value={validation?.schema_valid ? "passed" : "pending"} />
+                    <Metric label="Tender type" value={formatTenderType(run?.extracted_notice?.project.procedure_type)} />
+                    <Metric label="Category code" value={run?.extracted_notice?.project.main_cpv ?? "45232210"} />
                   </div>
                 </div>
                 {firstEvidence ? (
-                  <div className="mt-5 rounded-md border border-line bg-[#fbfcfe] p-4 text-sm">
-                    <div className="mb-2 flex items-center gap-2 font-medium">
-                      <SearchCheck size={16} />
+                  <div className="mt-5 rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
+                    <div className="mb-2 flex items-center gap-2 font-semibold">
+                      <IconSearch size={16} stroke={iconStroke} />
                       {firstEvidence.label}
                     </div>
                     <p className="leading-6 text-muted">{firstEvidence.text}</p>
@@ -566,95 +605,60 @@ export function App() {
               </Panel>
 
               <div className="lg:col-span-2 2xl:col-span-1">
-                <Panel title="Review & Action" icon={ShieldCheck}>
+                <Panel title="Review and handoff" icon={IconShieldCheck}>
                   <div className="space-y-3">
                     <ReviewItem
-                      icon={CheckCircle2}
-                      label="Schema"
+                      icon={IconCircleCheck}
+                      label="Data checks"
                       tone={validation?.schema_valid ? "success" : "neutral"}
-                      value={validation?.schema_valid ? "valid" : "pending"}
+                      value={validation?.schema_valid ? "passed" : "pending"}
                     />
-                    <ReviewItem
-                      icon={Braces}
-                      label="Provider"
-                      tone="success"
-                      value={validation?.provider ?? "fake"}
-                    />
-                    <ReviewItem
-                      icon={Layers3}
-                      label="Extraction"
-                      tone="success"
-                      value={`${lots.length || 3} lots`}
-                    />
-                    <ReviewItem
-                      icon={Database}
-                      label="Persistence"
-                      tone="neutral"
-                      value="Postgres"
-                    />
-                    <ReviewItem
-                      icon={Lock}
-                      label="Action"
-                      tone={run?.action_payload ? "success" : "warning"}
-                      value={actionStatus}
-                    />
+                    <ReviewItem icon={IconBraces} label="Tender data" tone="success" value="ready" />
+                    <ReviewItem icon={IconLayersIntersect} label="Lots found" tone="success" value={`${lots.length || 3} lots`} />
+                    <ReviewItem icon={IconDatabase} label="Run record" tone="neutral" value={savedStatus} />
+                    <ReviewItem icon={IconLock} label="ERP handoff" tone={run?.action_payload ? "success" : "warning"} value={actionStatus} />
                   </div>
-                  <div className="mt-4 rounded-md border border-[#ffd7bd] bg-[#fff8f2] p-3 text-sm">
+                  <div className="mt-4 rounded-2xl border border-[#ffe0bf] bg-[#fff8f1] p-3 text-sm">
                     <div className="flex items-center justify-between gap-3">
                       <div>
-                        <p className="font-medium text-ink">Deadline review</p>
+                        <p className="font-semibold text-ink">Submission deadline</p>
                         <p className="mt-1 text-xs text-muted">{deadlineTime}</p>
                       </div>
-                      <span className="rounded bg-panel px-2 py-1 text-xs font-medium text-warning">
-                        {correctionApplied ? "corrected" : "needs review"}
+                      <span className="rounded-full bg-panel px-2.5 py-1 text-xs font-semibold text-warning">
+                        {correctionApplied ? "confirmed" : "needs review"}
                       </span>
                     </div>
                     <button
-                      className="mt-3 w-full rounded-md border border-line bg-panel px-3 py-2 text-sm font-medium text-ink disabled:cursor-not-allowed disabled:text-muted"
+                      className="mt-3 w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm font-semibold text-ink shadow-panel disabled:cursor-not-allowed disabled:text-muted"
                       disabled={!run || correctionApplied || correctingReview}
                       onClick={() => void applyDeadlineCorrection()}
                       type="button"
                     >
                       {correctionApplied
-                        ? "Correction applied"
+                        ? "Deadline confirmed"
                         : correctingReview
-                          ? "Applying correction"
-                          : "Apply deadline correction"}
+                          ? "Confirming deadline"
+                          : "Confirm deadline"}
                     </button>
                   </div>
-                  <div className="mt-4 rounded-md border border-line bg-[#fbfcfe] p-3 text-sm">
+                  <div className="mt-4 rounded-2xl border border-line bg-[#fbfcfe] p-3 text-sm">
                     <div className="mb-3 flex items-center justify-between gap-3">
                       <div>
-                        <p className="font-medium text-ink">Mock ERP action</p>
+                        <p className="font-semibold text-ink">ERP handoff</p>
                         <p className="mt-1 text-xs text-muted">
                           {run?.action_payload?.idempotency_key
                             ? `Key ${run.action_payload.idempotency_key.slice(0, 12)}...`
-                            : "Prepare after review correction"}
+                            : "Prepare after deadline review"}
                         </p>
                       </div>
-                      <span className="rounded bg-[#eef4ff] px-2 py-1 text-xs font-medium text-accent">
-                        {run?.action_payload?.adapter ?? "mock_erp"}
+                      <span className="rounded-full bg-[#edf3ff] px-2.5 py-1 text-xs font-semibold text-blue">
+                        {formatAdapter(run?.action_payload?.adapter)}
                       </span>
                     </div>
                     <div className="grid grid-cols-1 gap-2">
-                      <ActionButton
-                        disabled={!canPrepareAction || actionBusy !== null}
-                        icon={ShieldCheck}
-                        label={actionBusy === "prepare" ? "Preparing" : "Prepare"}
-                        onClick={() => void runActionStep("prepare")}
-                      />
-                      <ActionButton
-                        disabled={!canApproveAction || actionBusy !== null}
-                        icon={CheckCircle2}
-                        label={actionBusy === "approve" ? "Approving" : "Approve"}
-                        onClick={() => void runActionStep("approve")}
-                      />
-                      <ActionButton
-                        disabled={!canExecuteAction || actionBusy !== null}
-                        icon={Send}
-                        label={actionBusy === "execute" ? "Executing" : "Execute"}
-                        onClick={() => void runActionStep("execute")}
-                      />
+                      <ActionButton disabled={!canPrepareAction || actionBusy !== null} icon={IconShieldCheck} label={actionBusy === "prepare" ? "Preparing payload" : "Prepare ERP payload"} onClick={() => void runActionStep("prepare")} />
+                      <ActionButton disabled={!canApproveAction || actionBusy !== null} icon={IconCircleCheck} label={actionBusy === "approve" ? "Approving handoff" : "Approve handoff"} onClick={() => void runActionStep("approve")} />
+                      <ActionButton disabled={!canExecuteAction || actionBusy !== null} icon={IconSend} label={actionBusy === "execute" ? "Sending to ERP" : "Send to ERP"} onClick={() => void runActionStep("execute")} />
                     </div>
                   </div>
                 </Panel>
@@ -672,12 +676,12 @@ export function App() {
             <EvalsView evalRun={evalRun} evalComparison={evalComparison} />
           )}
 
-          <footer className="border-t border-line bg-panel px-6 py-3">
+          <footer className="border-t border-line bg-panel px-5 py-3">
             <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2 xl:grid-cols-4">
-              <BottomTab label="Extracted JSON" value={`${lots.length || 3} lots`} />
+              <BottomTab label="Tender data" value={`${lots.length || 3} lots`} />
               <BottomTab label="Evidence" value={`${run?.evidence?.length ?? 0} snippets`} />
-              <BottomTab label="API Payload" value={run?.action_payload?.status ?? "disabled"} />
-              <BottomTab label="Audit Events" value={`${run?.audit_events?.length ?? 0} events`} />
+              <BottomTab label="ERP payload" value={actionStatus} />
+              <BottomTab label="Audit trail" value={`${run?.audit_events?.length ?? 0} events`} />
             </div>
           </footer>
         </section>
@@ -696,10 +700,10 @@ function RunsView({
   onSelect: (runId: string) => void;
 }) {
   return (
-    <div className="flex-1 p-4">
-      <Panel title="Persisted runs" icon={Activity}>
-        <div className="overflow-hidden rounded-md border border-line">
-          <div className="grid grid-cols-[1fr_120px_100px] gap-3 bg-[#f8fafc] px-4 py-3 text-xs font-medium uppercase tracking-wide text-muted md:grid-cols-[1fr_140px_100px_110px_110px]">
+    <div className="flex-1 bg-[#fbfbfc] p-4">
+      <Panel title="Persisted runs" icon={IconActivity}>
+        <div className="overflow-hidden rounded-2xl border border-line">
+          <div className="grid grid-cols-[1fr_120px_100px] gap-3 bg-[#f8f9fb] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted md:grid-cols-[1fr_140px_100px_110px_110px]">
             <span>Run</span>
             <span>Publication</span>
             <span>Status</span>
@@ -712,7 +716,7 @@ function RunsView({
                 <button
                   key={item.id}
                   className={`grid w-full grid-cols-[1fr_120px_100px] gap-3 px-4 py-4 text-left text-sm transition hover:bg-[#f6f8fb] md:grid-cols-[1fr_140px_100px_110px_110px] ${
-                    item.id === selectedRunId ? "bg-[#eef4ff]" : "bg-panel"
+                    item.id === selectedRunId ? "bg-[#fff5fa]" : "bg-panel"
                   }`}
                   onClick={() => onSelect(item.id)}
                   type="button"
@@ -743,8 +747,8 @@ function AuditView({ run }: { run: DemoRun | null }) {
   const events = run?.audit_events ?? [];
 
   return (
-    <div className="flex-1 p-4">
-      <Panel title="Audit trail" icon={ClipboardCheck}>
+    <div className="flex-1 bg-[#fbfbfc] p-4">
+      <Panel title="Audit trail" icon={IconClipboardCheck}>
         <div className="mb-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
           <Metric label="Run" value={run?.document.publication_number ?? "not loaded"} />
           <Metric label="Status" value={run?.status.replaceAll("_", " ") ?? "pending"} />
@@ -752,10 +756,10 @@ function AuditView({ run }: { run: DemoRun | null }) {
         </div>
         <div className="space-y-3">
           {events.map((event, index) => (
-            <div key={event.id} className="rounded-md border border-line bg-[#fbfcfe] p-4">
+            <div key={event.id} className="rounded-2xl border border-line bg-[#fbfcfe] p-4">
               <div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-7 items-center justify-center rounded-md bg-[#eef4ff] text-xs font-semibold text-accent">
+                  <span className="flex size-7 items-center justify-center rounded-lg bg-[#fff0f7] text-xs font-semibold text-accent">
                     {index + 1}
                   </span>
                   <span className="font-semibold">{event.event_type}</span>
@@ -766,7 +770,7 @@ function AuditView({ run }: { run: DemoRun | null }) {
             </div>
           ))}
           {events.length === 0 ? (
-            <div className="rounded-md border border-line bg-[#fbfcfe] p-6 text-sm text-muted">
+            <div className="rounded-2xl border border-line bg-[#fbfcfe] p-6 text-sm text-muted">
               No audit events loaded.
             </div>
           ) : null}
@@ -789,8 +793,8 @@ function EvalsView({
   const comparisonSamples = evalComparison?.samples ?? [];
 
   return (
-    <div className="flex-1 p-4">
-      <Panel title="Evals" icon={Gauge}>
+    <div className="flex-1 bg-[#fbfbfc] p-4">
+      <Panel title="Evals" icon={IconGauge}>
         <div className="mb-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
           <Metric label="Status" value={evalRun?.status ?? "loading"} />
           <Metric label="Samples" value={`${samples.length} TED notices`} />
@@ -798,7 +802,7 @@ function EvalsView({
         </div>
         <div className="mb-4 grid grid-cols-1 gap-3 text-sm lg:grid-cols-3">
           {metrics.map((metric) => (
-            <div key={metric.name} className="rounded-md border border-line bg-[#fbfcfe] p-4">
+            <div key={metric.name} className="rounded-2xl border border-line bg-[#fbfcfe] p-4">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="font-medium">{metric.name.replaceAll("_", " ")}</span>
                 <span className={metric.passed ? "text-success" : "text-warning"}>
@@ -811,7 +815,7 @@ function EvalsView({
             </div>
           ))}
         </div>
-        <div className="mb-4 rounded-md border border-line bg-[#fbfcfe] p-4">
+        <div className="mb-4 rounded-2xl border border-line bg-[#fbfcfe] p-4">
           <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold">Provider comparison</p>
@@ -824,7 +828,7 @@ function EvalsView({
             <span
               className={`w-fit rounded px-2 py-1 text-xs font-medium ${
                 evalComparison?.status === "passed"
-                  ? "bg-[#f3fbf5] text-success"
+                  ? "bg-[#eefbf5] text-success"
                   : "bg-[#fff8f2] text-warning"
               }`}
             >
@@ -848,7 +852,7 @@ function EvalsView({
               <span
                 key={sample.publication_number}
                 className={`rounded px-2 py-1 font-medium ${
-                  sample.passed ? "bg-[#eef4ff] text-accent" : "bg-[#fff8f2] text-warning"
+                  sample.passed ? "bg-[#fff0f7] text-accent" : "bg-[#fff8f2] text-warning"
                 }`}
               >
                 {sample.publication_number}: {sample.passed ? "match" : "review"}
@@ -856,8 +860,8 @@ function EvalsView({
             ))}
           </div>
         </div>
-        <div className="overflow-hidden rounded-md border border-line">
-          <div className="grid grid-cols-[120px_80px_90px_1fr] gap-3 bg-[#f8fafc] px-4 py-3 text-xs font-medium uppercase tracking-wide text-muted md:grid-cols-[140px_80px_90px_120px_120px_1fr]">
+        <div className="overflow-hidden rounded-2xl border border-line">
+          <div className="grid grid-cols-[120px_80px_90px_1fr] gap-3 bg-[#f8f9fb] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted md:grid-cols-[140px_80px_90px_120px_120px_1fr]">
             <span>Publication</span>
             <span>Lang</span>
             <span>Type</span>
@@ -890,6 +894,92 @@ function EvalsView({
   );
 }
 
+function TopMetric({ label, value, suffix }: { label: string; value: string; suffix?: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="truncate text-xs text-muted">{label}</p>
+      <p className="mt-1 text-xl font-semibold leading-tight text-ink">
+        {value}
+        {suffix ? <span className="ml-1 text-sm font-medium text-muted">{suffix}</span> : null}
+      </p>
+    </div>
+  );
+}
+
+function formatActionStatus(status: ActionPayload["status"] | undefined) {
+  if (status === "prepared") return "payload ready";
+  if (status === "approved") return "approved";
+  if (status === "executed") return "sent";
+  return "not ready";
+}
+
+function formatSafetyStatus(status: ActionPayload["security_scan"]["status"] | undefined) {
+  if (status === "passed") return "passed";
+  if (status === "blocked") return "blocked";
+  return "pending";
+}
+
+function formatAdapter(adapter: string | undefined) {
+  if (!adapter) return "ERP";
+  if (adapter === "mock_erp") return "sample ERP";
+  return adapter.replaceAll("_", " ").replace(/\berp\b/i, "ERP");
+}
+
+function formatTenderType(procedureType: string | undefined) {
+  if (!procedureType) return "open tender";
+  return procedureType === "open" ? "open tender" : procedureType.replaceAll("_", " ");
+}
+
+function formatWorkflowStage(step: string | undefined) {
+  const labels: Record<string, string> = {
+    uploaded: "tender loaded",
+    parsed: "document read",
+    normalized: "data cleaned",
+    validated: "data checked",
+    review: "reviewer check",
+    security_scan: "safety check",
+    action: "ERP handoff",
+    completed: "sent to ERP",
+  };
+  return step ? labels[step] ?? step.replaceAll("_", " ") : "loading";
+}
+
+function GuardrailStatus({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone: "success" | "neutral" | "warning";
+}) {
+  const dotClass = tone === "success" ? "bg-success" : tone === "warning" ? "bg-warning" : "bg-muted";
+
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="flex items-center gap-2 text-muted">
+        <span className={`size-1.5 rounded-full ${dotClass}`} />
+        {label}
+      </span>
+      <span className="font-semibold text-ink">{value}</span>
+    </div>
+  );
+}
+
+function WorkflowTimeline({ steps }: { steps: WorkflowStep[] }) {
+  return (
+    <div className="rounded-[18px] border border-line bg-[#fcfdff] p-4">
+      <ol className="space-y-3">
+        {steps.map((step, index) => (
+          <li key={step.id}>
+            <WorkflowNode label={step.label} state={step.state} index={index + 1} />
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function formatNullable(value: number | null | undefined) {
   return value == null ? "not loaded" : `${value}`;
 }
@@ -898,13 +988,17 @@ function shortRunId(runId: string) {
   return runId.slice(0, 8);
 }
 
+function shortPublication(publicationNumber: string) {
+  return publicationNumber.replace("-2026", "");
+}
+
 function StatusPill({ error, label }: { error: boolean; label: string }) {
   return (
     <div
-      className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm ${
+      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium ${
         error
           ? "border-[#ffd7bd] bg-[#fff8f2] text-warning"
-          : "border-[#caead4] bg-[#f3fbf5] text-success"
+          : "border-[#ccefdc] bg-[#eefbf5] text-success"
       }`}
     >
       <span className={`size-2 rounded-full ${error ? "bg-warning" : "bg-success"}`} />
@@ -917,15 +1011,17 @@ function Panel({
   title,
   icon: Icon,
   children,
+  spacious = false,
 }: {
   title: string;
-  icon: LucideIcon;
+  icon: TablerIcon;
   children: ReactNode;
+  spacious?: boolean;
 }) {
   return (
-    <section className="rounded-md border border-line bg-panel p-4 shadow-panel">
+    <section className={`rounded-[18px] border border-line bg-panel shadow-panel ${spacious ? "p-5" : "p-4"}`}>
       <div className="mb-4 flex items-center gap-2">
-        <Icon size={17} className="text-muted" />
+        <Icon size={17} stroke={iconStroke} className="text-muted" />
         <h3 className="text-sm font-semibold">{title}</h3>
       </div>
       {children}
@@ -937,32 +1033,58 @@ function Meta({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <dt className="text-muted">{label}</dt>
-      <dd className="rounded bg-[#f6f8fb] px-2 py-1 text-right font-medium">{value}</dd>
+      <dd className="rounded-lg bg-[#f6f8fb] px-2 py-1 text-right font-medium">{value}</dd>
     </div>
   );
 }
 
-function WorkflowNode({ label, state }: { label: string; state: WorkflowState }) {
-  const stateClass =
+function WorkflowNode({ label, state, index }: { label: string; state: WorkflowState; index?: number }) {
+  const markerClass =
     state === "complete"
-      ? "border-[#caead4] bg-[#f3fbf5] text-success"
+      ? "border-success bg-success text-white"
       : state === "active"
-        ? "border-[#bdd1ff] bg-[#eef4ff] text-accent"
+        ? "border-accent bg-accent text-white"
         : state === "blocked"
-          ? "border-[#ffd7bd] bg-[#fff8f2] text-warning"
-          : "border-line bg-[#f8fafc] text-muted";
+          ? "border-warning bg-warning text-white"
+          : "border-line bg-panel text-muted";
+  const rowClass =
+    state === "active"
+      ? "border-[#f4bfdb] bg-[#fff7fb]"
+      : state === "blocked"
+        ? "border-[#ffd7bd] bg-[#fff8f2]"
+        : "border-transparent bg-transparent";
+  const stateLabel =
+    state === "complete" ? "Done" : state === "active" ? "Now" : state === "blocked" ? "Blocked" : "Pending";
 
   return (
-    <div className={`min-h-20 rounded-md border px-3 py-3 text-center text-xs font-medium ${stateClass}`}>
-      <ListChecks className="mx-auto mb-2" size={15} />
-      {label}
+    <div className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 text-sm ${rowClass}`}>
+      <div className={`flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${markerClass}`}>
+        {state === "complete" ? <IconCircleCheck size={16} stroke={iconStroke} /> : index}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold text-ink">{formatWorkflowStageLabel(label)}</p>
+        <p className="text-xs text-muted">{stateLabel}</p>
+      </div>
     </div>
   );
+}
+
+function formatWorkflowStageLabel(label: string) {
+  const labels: Record<string, string> = {
+    Uploaded: "Tender loaded",
+    Parsed: "Document read",
+    Normalized: "Data cleaned",
+    Validated: "Data checked",
+    Review: "Reviewer check",
+    "Security Scan": "Safety check",
+    Action: "ERP handoff",
+  };
+  return labels[label] ?? label;
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-line bg-panel p-3">
+    <div className="rounded-2xl border border-line bg-panel p-3">
       <p className="text-xs text-muted">{label}</p>
       <p className="mt-1 text-sm font-semibold">{value}</p>
     </div>
@@ -975,7 +1097,7 @@ function ReviewItem({
   value,
   tone,
 }: {
-  icon: LucideIcon;
+  icon: TablerIcon;
   label: string;
   value: string;
   tone: "success" | "warning" | "neutral";
@@ -983,9 +1105,9 @@ function ReviewItem({
   const color = tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-muted";
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-line bg-[#fbfcfe] p-3 text-sm">
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-[#fbfcfe] p-3 text-sm">
       <div className="flex items-center gap-2">
-        <Icon className={color} size={16} />
+        <Icon className={color} size={16} stroke={iconStroke} />
         <span className="font-medium">{label}</span>
       </div>
       <span className="text-right text-muted">{value}</span>
@@ -1000,18 +1122,18 @@ function ActionButton({
   onClick,
 }: {
   disabled: boolean;
-  icon: LucideIcon;
+  icon: TablerIcon;
   label: string;
   onClick: () => void;
 }) {
   return (
     <button
-      className="flex items-center justify-center gap-2 rounded-md bg-ink px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-[#d7dde6] disabled:text-muted"
+      className="flex items-center justify-center gap-2 rounded-xl bg-ink px-3 py-2 text-sm font-semibold text-white shadow-panel disabled:cursor-not-allowed disabled:bg-[#d7dde6] disabled:text-muted"
       disabled={disabled}
       onClick={onClick}
       type="button"
     >
-      <Icon size={16} />
+      <Icon size={16} stroke={iconStroke} />
       {label}
     </button>
   );
@@ -1019,7 +1141,7 @@ function ActionButton({
 
 function BottomTab({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between rounded-md border border-line bg-[#fbfcfe] px-3 py-2">
+    <div className="flex items-center justify-between rounded-xl border border-line bg-[#fbfcfe] px-3 py-2">
       <span className="font-medium">{label}</span>
       <span className="text-muted">{value}</span>
     </div>

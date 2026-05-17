@@ -4,17 +4,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: "#17202a",
-        muted: "#667085",
-        line: "#d8dde6",
+        ink: "#11131a",
+        muted: "#6f7281",
+        line: "#e6e8ee",
         panel: "#ffffff",
-        canvas: "#f4f7fb",
-        accent: "#2f6fed",
-        success: "#17803d",
-        warning: "#b96b00",
+        canvas: "#e8edf3",
+        accent: "#ef2f91",
+        blue: "#2f80ed",
+        success: "#23bd76",
+        warning: "#f49b32",
       },
       boxShadow: {
-        panel: "0 1px 2px rgba(16, 24, 40, 0.06)",
+        panel: "0 18px 50px rgba(30, 41, 59, 0.08)",
+        soft: "0 24px 70px rgba(35, 47, 70, 0.14)",
+        popover: "0 24px 60px rgba(17, 19, 26, 0.16)",
       },
       fontFamily: {
         sans: [
@@ -31,4 +34,3 @@ export default {
   },
   plugins: [],
 };
-

@@ -1,6 +1,6 @@
 # Agentic Document-to-Action Workbench
 
-An operator console for turning messy business documents into validated, observable, auditable AI workflows with human approval, evals, and safe tool execution.
+A portfolio-grade operator console for turning messy procurement documents into validated, observable, auditable AI workflows with human approval, evals, and safe tool execution.
 
 ## Thesis
 
@@ -8,14 +8,16 @@ Most "AI for documents" demos stop at extraction. Real workflows fail somewhere 
 
 It is not a chatbot, not a RAG tutorial, and not a prompt wrapper. It is a stateful LangGraph-style workflow that takes a real document (a Swiss tender or a Swiss court decision), extracts a typed schema, validates it, retrieves grounding evidence, routes low-confidence fields to human review, prepares a downstream action, gates the action behind authorization and approval, and only then executes against a mock ERP or document API. Every run produces a trace, an audit log, and an eval score.
 
-Two verticals share one engine:
+The system is designed for two verticals on one engine:
 
-- **Procurement** (flagship): SIMAP / OpenTender-style documents to bid draft and mock ERP submission.
-- **Legal**: Swiss court decisions to grounded research packet with citation-checked retrieval.
+- **Procurement** (implemented flagship): SIMAP / OpenTender-style notices to reviewed mock ERP action.
+- **Legal** (deferred): Swiss court decisions to grounded research packet with citation-checked retrieval.
 
 ## Status
 
-Vertical 1 now runs a deterministic procurement path for TED sample `143002-2026`: PyMuPDF parsing/cleanup, a Pydantic notice schema, FakeProvider structured output, workflow states, evidence snippets, Postgres-backed run persistence, upload-backed run creation, human deadline correction, deterministic security scan, mock ERP action preparation/approval/execution with idempotency, evals over three TED samples, provider-vs-XML eval comparison, audit events, and a small LangGraph action wrapper. Gemini is wired as an opt-in provider behind the same interface; the default remains no-key `FakeProvider`. Auth, tenanting, real downstream writes, async workers, and public deployment are still out of scope.
+Vertical 1 is a reviewer-ready procurement MVP. The default demo is no-key and deterministic: create or upload a TED run, inspect the three-lot Swissgrid notice, apply a human deadline correction, pass a deterministic security scan, prepare/approve/execute an idempotent mock ERP action, inspect the audit trail, and view evals over three TED samples.
+
+Gemini is wired as an opt-in Vertex AI provider behind the same interface and has a local smoke path, but the public demo, Docker path, and CI stay on `FakeProvider`. Auth, tenanting, real downstream writes, async workers, legal workflow, and public deployment are intentionally deferred.
 
 ## What this project proves
 
@@ -25,6 +27,12 @@ Vertical 1 now runs a deterministic procurement path for TED sample `143002-2026
 - Evals as a product feature, not an afterthought, with a CI regression gate.
 - Observability and traceability per run.
 - Security boundaries against prompt injection inside uploaded documents.
+
+## Portfolio Walkthrough
+
+- Case study: [`docs/PROCUREMENT_CASE_STUDY.md`](docs/PROCUREMENT_CASE_STUDY.md)
+- Two-minute demo script: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md)
+- Evals and optional Gemini smoke: [`docs/EVALS.md`](docs/EVALS.md)
 
 ## Repository
 
