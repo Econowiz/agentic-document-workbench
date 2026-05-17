@@ -1,6 +1,7 @@
 import pytest
 
-from app.core.model_provider import FakeProvider, ModelRequest, get_model_provider
+from app.core.model_provider import FakeProvider, GeminiProvider, ModelRequest, get_model_provider
+from app.core.settings import Settings
 from app.domains.procurement.schemas import (
     PROCUREMENT_NOTICE_SCHEMA,
     ProcurementNotice,
@@ -24,11 +25,15 @@ async def test_fake_provider_returns_deterministic_stub() -> None:
     }
 
 
-def test_only_fake_provider_is_wired_in_phase_zero() -> None:
+def test_provider_factory_wires_fake_and_gemini() -> None:
     assert get_model_provider("fake").name == "fake"
 
-    with pytest.raises(ValueError, match="Only FakeProvider"):
-        get_model_provider("gemini")
+    settings = Settings(model_provider="gemini", gemini_project_id="demo-project")
+    provider = get_model_provider("gemini", settings=settings)
+    assert isinstance(provider, GeminiProvider)
+
+    with pytest.raises(ValueError, match="Unsupported model provider"):
+        get_model_provider("claude")
 
 
 @pytest.mark.asyncio

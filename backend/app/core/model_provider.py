@@ -2,6 +2,8 @@ from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict
 
+from app.core.settings import Settings
+
 
 class ModelRequest(BaseModel):
     prompt: str
@@ -47,8 +49,59 @@ class FakeProvider:
         )
 
 
-def get_model_provider(provider_name: str) -> ModelProvider:
-    if provider_name != "fake":
-        msg = "Only FakeProvider is wired in Phase 0."
-        raise ValueError(msg)
-    return FakeProvider()
+class GeminiProvider:
+    name = "gemini"
+
+    def __init__(self, settings: Settings):
+        self.settings = settings
+
+    async def generate_structured(self, request: ModelRequest) -> ModelResponse:
+        try:
+            from google import genai
+        except ImportError as exc:
+            msg = "GeminiProvider requires the google-genai package."
+            raise RuntimeError(msg) from exc
+
+        if self.settings.gemini_api_surface != "vertex":
+            if not self.settings.gemini_api_key:
+                msg = "GEMINI_API_KEY is required when GEMINI_API_SURFACE is not vertex."
+                raise RuntimeError(msg)
+            client = genai.Client(api_key=self.settings.gemini_api_key)
+        else:
+            if not self.settings.gemini_project_id:
+                msg = "GEMINI_PROJECT_ID is required for Vertex AI Gemini."
+                raise RuntimeError(msg)
+            client = genai.Client(
+                vertexai=True,
+                project=self.settings.gemini_project_id,
+                location=self.settings.gemini_location,
+            )
+
+        response = client.models.generate_content(
+            model=self.settings.gemini_model,
+            contents=(
+                "Return strict JSON for schema "
+                f"{request.schema_name or 'unspecified'}.\n\n{request.prompt}"
+            ),
+        )
+        content = response.text or "{}"
+        import json
+
+        return ModelResponse(
+            provider=self.name,
+            content=content,
+            structured=json.loads(content),
+        )
+
+
+def get_model_provider(provider_name: str, settings: Settings | None = None) -> ModelProvider:
+    normalized = provider_name.lower()
+    if normalized == "fake":
+        return FakeProvider()
+    if normalized == "gemini":
+        if settings is None:
+            msg = "Settings are required to build GeminiProvider."
+            raise ValueError(msg)
+        return GeminiProvider(settings)
+    msg = f"Unsupported model provider: {provider_name}"
+    raise ValueError(msg)

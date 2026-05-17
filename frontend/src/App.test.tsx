@@ -28,6 +28,7 @@ const sampleRun = {
     { id: "normalized", label: "Normalized", state: "complete" },
     { id: "validated", label: "Validated", state: "complete" },
     { id: "review", label: "Review", state: "active" },
+    { id: "security_scan", label: "Security Scan", state: "pending" },
     { id: "action", label: "Action", state: "pending" },
   ],
   extracted_notice: {
@@ -110,13 +111,13 @@ const sampleRun = {
     { id: "5", occurred_at: "2026-05-17T08:00:00+02:00", actor: "system", event_type: "review.pending", message: "review" },
   ],
   action_payload: null,
-};
+} as any;
 
 const createdRun = {
   ...sampleRun,
   id: "22222222-3333-4444-8555-666666666666",
   created_at: "2026-05-17T09:00:00+02:00",
-  audit_events: sampleRun.audit_events.map((event) => ({
+  audit_events: sampleRun.audit_events.map((event: any) => ({
     ...event,
     id: `22222222-3333-4444-8555-666666666666-${event.event_type}`,
   })),
@@ -130,7 +131,7 @@ const uploadedRun = {
     ...sampleRun.document,
     source_path: "data/uploads/33333333-4444-4555-8666-777777777777.pdf",
   },
-  audit_events: sampleRun.audit_events.map((event) => ({
+  audit_events: sampleRun.audit_events.map((event: any) => ({
     ...event,
     id: `33333333-4444-4555-8666-777777777777-${event.event_type}`,
   })),
@@ -138,6 +139,7 @@ const uploadedRun = {
 
 const correctedRun = {
   ...sampleRun,
+  status: "ready_for_action",
   current_step: "action",
   workflow_steps: [
     { id: "uploaded", label: "Uploaded", state: "complete" },
@@ -145,11 +147,12 @@ const correctedRun = {
     { id: "normalized", label: "Normalized", state: "complete" },
     { id: "validated", label: "Validated", state: "complete" },
     { id: "review", label: "Review", state: "complete" },
-    { id: "action", label: "Action", state: "active" },
+    { id: "security_scan", label: "Security Scan", state: "active" },
+    { id: "action", label: "Action", state: "pending" },
   ],
   extracted_notice: {
     ...sampleRun.extracted_notice,
-    lots: sampleRun.extracted_notice.lots.map((lot) => ({
+    lots: sampleRun.extracted_notice.lots.map((lot: any) => ({
       ...lot,
       submission_deadline_time: "23:00:00 Europe/Zurich confirmed",
     })),
@@ -171,6 +174,156 @@ const correctedRun = {
       actor: "Demo Operator",
       event_type: "human_review.correction_applied",
       message: "Reviewer corrected submission_deadline_time.",
+    },
+  ],
+};
+
+const preparedRun = {
+  ...correctedRun,
+  status: "action_prepared",
+  workflow_steps: correctedRun.workflow_steps.map((step: any) =>
+    step.id === "security_scan"
+      ? { ...step, state: "complete" }
+      : step.id === "action"
+        ? { ...step, state: "active" }
+        : step,
+  ),
+  action_payload: {
+    status: "prepared",
+    idempotency_key: "a".repeat(64),
+    adapter: "mock_erp",
+    publication_number: "143002-2026",
+    lots: [
+      { id: "LOT-0001", title: "Lot 1", main_cpv: "45232210" },
+      { id: "LOT-0002", title: "Lot 2", main_cpv: "45232210" },
+      { id: "LOT-0003", title: "Lot 3", main_cpv: "45232210" },
+    ],
+    security_scan: { status: "passed", findings: [] },
+    approval: null,
+    execution: null,
+  },
+  audit_events: [
+    ...correctedRun.audit_events,
+    {
+      id: `${sampleRun.id}-evt-sec-pass-7`,
+      occurred_at: "2026-05-17T10:31:00+02:00",
+      actor: "system",
+      event_type: "security.scan_passed",
+      message: "scan passed",
+    },
+    {
+      id: `${sampleRun.id}-evt-action-prepared-8`,
+      occurred_at: "2026-05-17T10:31:00+02:00",
+      actor: "Demo Operator",
+      event_type: "action.prepared",
+      message: "prepared",
+    },
+  ],
+};
+
+const approvedRun = {
+  ...preparedRun,
+  status: "action_approved",
+  action_payload: {
+    ...preparedRun.action_payload,
+    status: "approved",
+    approval: {
+      approved_by: "Demo Operator",
+      approved_at: "2026-05-17T10:32:00+02:00",
+    },
+  },
+  audit_events: [
+    ...preparedRun.audit_events,
+    {
+      id: `${sampleRun.id}-evt-action-approved-9`,
+      occurred_at: "2026-05-17T10:32:00+02:00",
+      actor: "Demo Operator",
+      event_type: "action.approved",
+      message: "approved",
+    },
+  ],
+};
+
+const executedRun = {
+  ...approvedRun,
+  status: "completed",
+  current_step: "completed",
+  workflow_steps: approvedRun.workflow_steps.map((step: any) =>
+    step.id === "action" ? { ...step, state: "complete" } : step,
+  ),
+  action_payload: {
+    ...approvedRun.action_payload,
+    status: "executed",
+    execution: {
+      status: "succeeded",
+      external_id: "MOCK-ERP-11111111",
+      idempotent_replay: false,
+    },
+  },
+  audit_events: [
+    ...approvedRun.audit_events,
+    {
+      id: `${sampleRun.id}-evt-tool-pass-10`,
+      occurred_at: "2026-05-17T10:33:00+02:00",
+      actor: "system",
+      event_type: "tool.authorization_passed",
+      message: "authorized",
+    },
+    {
+      id: `${sampleRun.id}-evt-action-executed-11`,
+      occurred_at: "2026-05-17T10:33:00+02:00",
+      actor: "Demo Operator",
+      event_type: "action.executed",
+      message: "executed",
+    },
+  ],
+};
+
+const evalRun = {
+  id: "procurement-eval-baseline",
+  created_at: "2026-05-17T10:00:00+02:00",
+  status: "passed",
+  metrics: [
+    { name: "schema_validity", value: 1, threshold: 0.95, passed: true },
+    { name: "required_field_completeness", value: 1, threshold: 0.9, passed: true },
+    { name: "evidence_count_per_run", value: 2, threshold: 2, passed: true },
+  ],
+  samples: [
+    {
+      publication_number: "143002-2026",
+      language: "FRA",
+      notice_type: "call",
+      lot_count_expected: 3,
+      lot_count_actual: 3,
+      required_field_completeness: 1,
+      deadline_match: true,
+      notice_type_match: true,
+      evidence_count: 3,
+      passed: true,
+    },
+    {
+      publication_number: "143577-2026",
+      language: "DEU",
+      notice_type: "call",
+      lot_count_expected: 1,
+      lot_count_actual: 1,
+      required_field_completeness: 1,
+      deadline_match: true,
+      notice_type_match: true,
+      evidence_count: 2,
+      passed: true,
+    },
+    {
+      publication_number: "146139-2026",
+      language: "ITA",
+      notice_type: "award",
+      lot_count_expected: 1,
+      lot_count_actual: 1,
+      required_field_completeness: 1,
+      deadline_match: true,
+      notice_type_match: true,
+      evidence_count: 2,
+      passed: true,
     },
   ],
 };
@@ -202,8 +355,16 @@ const uploadedRunSummary = {
 
 const correctedRunSummary = {
   ...runSummary,
+  status: correctedRun.status,
   current_step: correctedRun.current_step,
   audit_event_count: correctedRun.audit_events.length,
+};
+
+const executedRunSummary = {
+  ...runSummary,
+  status: executedRun.status,
+  current_step: executedRun.current_step,
+  audit_event_count: executedRun.audit_events.length,
 };
 
 describe("App", () => {
@@ -227,6 +388,12 @@ describe("App", () => {
               }),
           });
         }
+        if (url.endsWith("/api/evals/latest")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(evalRun),
+          });
+        }
         if (url.endsWith("/api/runs") && init?.method === "POST") {
           runSummaries = [createdRunSummary, runSummary];
           return Promise.resolve({
@@ -247,6 +414,30 @@ describe("App", () => {
           return Promise.resolve({
             ok: true,
             json: () => Promise.resolve(correctedRun),
+          });
+        }
+        if (url.endsWith(`/api/runs/${sampleRun.id}/action/prepare`) && init?.method === "POST") {
+          selectedSampleRun = preparedRun;
+          runSummaries = [{ ...correctedRunSummary, status: preparedRun.status, audit_event_count: preparedRun.audit_events.length }];
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(preparedRun),
+          });
+        }
+        if (url.endsWith(`/api/runs/${sampleRun.id}/action/approve`) && init?.method === "POST") {
+          selectedSampleRun = approvedRun;
+          runSummaries = [{ ...correctedRunSummary, status: approvedRun.status, audit_event_count: approvedRun.audit_events.length }];
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(approvedRun),
+          });
+        }
+        if (url.endsWith(`/api/runs/${sampleRun.id}/action/execute`) && init?.method === "POST") {
+          selectedSampleRun = executedRun;
+          runSummaries = [executedRunSummary];
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(executedRun),
           });
         }
         if (url.endsWith("/api/runs")) {
@@ -370,5 +561,44 @@ describe("App", () => {
 
     expect(await screen.findByText("human_review.correction_applied")).toBeInTheDocument();
     expect(screen.getAllByText("6 events").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("prepares approves and executes the mock ERP action", async () => {
+    render(<App />);
+
+    expect(await screen.findByText("API online")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply deadline correction" }));
+    expect(await screen.findByText("Correction applied")).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Prepare" }));
+    expect((await screen.findAllByText("prepared")).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByText(/Key aaaaaaaaaaaa/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect((await screen.findAllByText("approved")).length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Execute" }));
+    expect((await screen.findAllByText("executed")).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByText("Current step: completed")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Audit" }));
+
+    expect(await screen.findByText("tool.authorization_passed")).toBeInTheDocument();
+    expect(await screen.findByText("action.executed")).toBeInTheDocument();
+    expect(screen.getAllByText("11 events").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders deterministic procurement evals", async () => {
+    render(<App />);
+
+    expect(await screen.findByText("API online")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Evals" }));
+
+    expect(await screen.findByText("3 TED notices")).toBeInTheDocument();
+    expect(screen.getByText("143577-2026")).toBeInTheDocument();
+    expect(screen.getByText("146139-2026")).toBeInTheDocument();
+    expect(screen.getByText("schema validity")).toBeInTheDocument();
   });
 });

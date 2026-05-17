@@ -15,7 +15,7 @@ Two verticals share one engine:
 
 ## Status
 
-Vertical 1 is underway. The local shell now serves a deterministic procurement run for TED sample `143002-2026`: PyMuPDF parsing/cleanup, a Pydantic notice schema, FakeProvider structured output, workflow states, evidence snippets, Postgres-backed run persistence, upload-backed run creation, and audit events. No LangGraph workflow, Gemini calls, auth, human correction, or downstream action execution yet.
+Vertical 1 now runs a deterministic procurement path for TED sample `143002-2026`: PyMuPDF parsing/cleanup, a Pydantic notice schema, FakeProvider structured output, workflow states, evidence snippets, Postgres-backed run persistence, upload-backed run creation, human deadline correction, deterministic security scan, mock ERP action preparation/approval/execution with idempotency, evals over three TED samples, audit events, and a small LangGraph action wrapper. Gemini is wired as an opt-in provider behind the same interface; the default remains no-key `FakeProvider`. Auth, tenanting, real downstream writes, async workers, and public deployment are still out of scope.
 
 ## What this project proves
 
@@ -54,7 +54,7 @@ Then open:
 - API health: `http://localhost:8000/health`
 - UI: `http://localhost:5173`
 
-No real model key is required. The current vertical uses `MODEL_PROVIDER=fake`; Gemini is the first real paid provider later.
+No real model key is required. The default vertical uses `MODEL_PROVIDER=fake`; set `MODEL_PROVIDER=gemini` plus Vertex AI project/location settings when testing the opt-in Gemini adapter.
 
 Local checks:
 

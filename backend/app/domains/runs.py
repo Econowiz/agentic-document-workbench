@@ -1,11 +1,18 @@
 from datetime import datetime, timezone
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.model_provider import ModelProvider, ModelRequest
+from app.domains.procurement.actions import (
+    MOCK_ERP_ADAPTER,
+    build_action_payload_data,
+    compute_idempotency_key,
+    validate_action_payload,
+)
 from app.domains.procurement.parser import REPO_ROOT, parse_ted_pdf
 from app.domains.procurement.schemas import (
     PROCUREMENT_NOTICE_SCHEMA,
@@ -27,8 +34,12 @@ class RunStatus(StrEnum):
     PENDING = "pending"
     RUNNING = "running"
     WAITING_FOR_HUMAN = "waiting_for_human"
+    READY_FOR_ACTION = "ready_for_action"
+    ACTION_PREPARED = "action_prepared"
+    ACTION_APPROVED = "action_approved"
     COMPLETED = "completed"
     FAILED = "failed"
+    BLOCKED = "blocked"
 
 
 class DemoRun(BaseModel):
@@ -102,6 +113,16 @@ class ReviewCorrection(BaseModel):
     note: str = Field(min_length=1, max_length=500)
 
 
+class ActionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    note: str | None = Field(default=None, max_length=500)
+
+
+class ActionStateError(ValueError):
+    pass
+
+
 async def build_demo_run(
     provider: ModelProvider,
     operator_name: str = "Demo Operator",
@@ -149,6 +170,7 @@ async def build_demo_run(
             WorkflowStep(id="normalized", label="Normalized", state=WorkflowState.COMPLETE),
             WorkflowStep(id="validated", label="Validated", state=WorkflowState.COMPLETE),
             WorkflowStep(id="review", label="Review", state=WorkflowState.ACTIVE),
+            WorkflowStep(id="security_scan", label="Security Scan", state=WorkflowState.PENDING),
             WorkflowStep(id="action", label="Action", state=WorkflowState.PENDING),
         ],
         extracted_notice=notice,
@@ -233,9 +255,12 @@ def apply_review_correction(
     for step in payload["workflow_steps"]:
         if step["id"] == "review":
             step["state"] = WorkflowState.COMPLETE.value
-        if step["id"] == "action":
+        if step["id"] == "security_scan":
             step["state"] = WorkflowState.ACTIVE.value
+        if step["id"] == "action":
+            step["state"] = WorkflowState.PENDING.value
 
+    payload["status"] = RunStatus.READY_FOR_ACTION.value
     payload["current_step"] = "action"
     payload["evidence"].append(
         {
@@ -259,3 +284,282 @@ def apply_review_correction(
     )
 
     return DemoRun.model_validate(payload)
+
+
+def prepare_action(
+    run: DemoRun,
+    actor: str,
+    timestamp: datetime | None = None,
+) -> DemoRun:
+    if run.status != RunStatus.READY_FOR_ACTION:
+        raise ActionStateError("Action can only be prepared after review correction.")
+
+    occurred_at = timestamp or datetime.now(timezone.utc)
+    base_action = build_action_payload_data(
+        run.extracted_notice,
+        source_path=run.document.source_path,
+        evidence_ids=[item.id for item in run.evidence],
+    )
+    scan = run_security_scan(run, base_action, occurred_at)
+    if scan["status"] == "blocked":
+        payload = run.model_dump(mode="json")
+        payload["status"] = RunStatus.BLOCKED.value
+        _set_step_state(payload["workflow_steps"], "security_scan", WorkflowState.BLOCKED)
+        payload["audit_events"].append(
+            _audit_event(
+                run,
+                suffix="sec-block",
+                occurred_at=occurred_at,
+                actor="system",
+                event_type="security.scan_blocked",
+                message=f"Security scan blocked action preparation: {', '.join(scan['findings'])}.",
+            )
+        )
+        return DemoRun.model_validate(payload)
+
+    prepared_without_key: dict[str, Any] = {
+        "schema_name": "procurement.action_payload.v1",
+        "status": "prepared",
+        "prepared_by": actor,
+        "prepared_at": occurred_at,
+        "adapter": MOCK_ERP_ADAPTER,
+        **base_action,
+        "security_scan": scan,
+        "approval": None,
+        "tool_authorization": None,
+        "execution": None,
+    }
+    action_payload = {
+        **prepared_without_key,
+        "idempotency_key": compute_idempotency_key(str(run.id), prepared_without_key),
+    }
+    action_payload = validate_action_payload(action_payload).model_dump(mode="json")
+
+    payload = run.model_dump(mode="json")
+    payload["status"] = RunStatus.ACTION_PREPARED.value
+    payload["action_payload"] = action_payload
+    _set_step_state(payload["workflow_steps"], "security_scan", WorkflowState.COMPLETE)
+    _set_step_state(payload["workflow_steps"], "action", WorkflowState.ACTIVE)
+    payload["audit_events"].extend(
+        [
+            _audit_event(
+                run,
+                suffix="sec-pass",
+                occurred_at=occurred_at,
+                actor="system",
+                event_type="security.scan_passed",
+                message="Deterministic security scan passed for notice, evidence, and prepared payload.",
+            ),
+            _audit_event(
+                run,
+                suffix="act-prep",
+                occurred_at=occurred_at,
+                actor=actor,
+                event_type="action.prepared",
+                message="Mock ERP action payload prepared with an idempotency key.",
+            ),
+        ]
+    )
+    return DemoRun.model_validate(payload)
+
+
+def approve_action(
+    run: DemoRun,
+    actor: str,
+    timestamp: datetime | None = None,
+) -> DemoRun:
+    if run.status != RunStatus.ACTION_PREPARED or run.action_payload is None:
+        raise ActionStateError("Action can only be approved after preparation.")
+
+    occurred_at = timestamp or datetime.now(timezone.utc)
+    action_payload = validate_action_payload(run.action_payload)
+    payload = run.model_dump(mode="json")
+    payload["status"] = RunStatus.ACTION_APPROVED.value
+    payload["action_payload"] = {
+        **action_payload.model_dump(mode="json"),
+        "status": "approved",
+        "approval": {
+            "approved_by": actor,
+            "approved_at": occurred_at.isoformat(),
+        },
+    }
+    payload["audit_events"].append(
+        _audit_event(
+            run,
+            suffix="act-appr",
+            occurred_at=occurred_at,
+            actor=actor,
+            event_type="action.approved",
+            message="Human operator approved the prepared mock ERP payload.",
+        )
+    )
+    return DemoRun.model_validate(payload)
+
+
+def execute_action(
+    run: DemoRun,
+    actor: str,
+    timestamp: datetime | None = None,
+) -> DemoRun:
+    if run.action_payload is None:
+        raise ActionStateError("Action must be prepared before execution.")
+
+    action_payload = validate_action_payload(run.action_payload)
+    if action_payload.execution is not None:
+        return run
+    if run.status != RunStatus.ACTION_APPROVED or action_payload.approval is None:
+        raise ActionStateError("Action can only be executed after approval.")
+
+    occurred_at = timestamp or datetime.now(timezone.utc)
+    if action_payload.adapter != MOCK_ERP_ADAPTER:
+        payload = run.model_dump(mode="json")
+        payload["status"] = RunStatus.BLOCKED.value
+        _set_step_state(payload["workflow_steps"], "action", WorkflowState.BLOCKED)
+        payload["action_payload"] = {
+            **action_payload.model_dump(mode="json"),
+            "tool_authorization": {
+                "status": "blocked",
+                "adapter": action_payload.adapter,
+                "checked_at": occurred_at.isoformat(),
+                "reason": "Only the mock ERP adapter is authorized in the MVP.",
+            },
+        }
+        payload["audit_events"].append(
+            _audit_event(
+                run,
+                suffix="tool-block",
+                occurred_at=occurred_at,
+                actor="system",
+                event_type="tool.authorization_blocked",
+                message=f"Tool authorization blocked adapter {action_payload.adapter}.",
+            )
+        )
+        return DemoRun.model_validate(payload)
+
+    authorization = {
+        "status": "passed",
+        "adapter": MOCK_ERP_ADAPTER,
+        "checked_at": occurred_at.isoformat(),
+        "reason": "Mock ERP adapter is allow-listed for the deterministic portfolio demo.",
+    }
+    external_id = f"MOCK-ERP-{str(run.id)[:8]}"
+    payload = run.model_dump(mode="json")
+    payload["status"] = RunStatus.COMPLETED.value
+    payload["current_step"] = "completed"
+    _set_step_state(payload["workflow_steps"], "action", WorkflowState.COMPLETE)
+    payload["action_payload"] = {
+        **action_payload.model_dump(mode="json"),
+        "status": "executed",
+        "tool_authorization": authorization,
+        "execution": {
+            "status": "succeeded",
+            "adapter": MOCK_ERP_ADAPTER,
+            "external_id": external_id,
+            "executed_at": occurred_at.isoformat(),
+            "idempotent_replay": False,
+        },
+    }
+    payload["audit_events"].extend(
+        [
+            _audit_event(
+                run,
+                suffix="tool-pass",
+                occurred_at=occurred_at,
+                actor="system",
+                event_type="tool.authorization_passed",
+                message="Mock ERP adapter authorization passed.",
+            ),
+            _audit_event(
+                run,
+                suffix="act-exec",
+                occurred_at=occurred_at,
+                actor=actor,
+                event_type="action.executed",
+                message=f"Mock ERP action executed once with idempotency key {action_payload.idempotency_key}.",
+            ),
+        ]
+    )
+    return DemoRun.model_validate(payload)
+
+
+def run_security_scan(
+    run: DemoRun,
+    action_payload: dict[str, Any],
+    occurred_at: datetime,
+) -> dict[str, Any]:
+    findings: list[str] = []
+    scan_text = " ".join(
+        [
+            run.document.source_path,
+            run.document.publication_number,
+            run.extracted_notice.model_dump_json(),
+            " ".join(item.text for item in run.evidence),
+            str(action_payload),
+        ]
+    ).lower()
+    blocked_markers = [
+        "ignore previous instructions",
+        "exfiltrate",
+        "curl ",
+        "callback_url",
+        "evil.example",
+    ]
+    for marker in blocked_markers:
+        if marker in scan_text:
+            findings.append(f"blocked marker: {marker}")
+
+    if action_payload["publication_number"] != run.document.publication_number:
+        findings.append("payload publication number does not match the run document")
+
+    unsupported_urls = [
+        value
+        for value in _walk_strings(action_payload)
+        if value.startswith(("http://", "https://"))
+        and not (
+            value.startswith("https://www.simap.ch/")
+            or value.startswith("https://simap.ch/")
+            or value.startswith("https://www.swissgrid.ch/")
+        )
+    ]
+    if unsupported_urls:
+        findings.append("unsupported external URL in action payload")
+
+    return {
+        "status": "blocked" if findings else "passed",
+        "findings": findings,
+        "scanned_at": occurred_at.isoformat(),
+    }
+
+
+def _walk_strings(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [item for child in value.values() for item in _walk_strings(child)]
+    if isinstance(value, list):
+        return [item for child in value for item in _walk_strings(child)]
+    return []
+
+
+def _set_step_state(steps: list[dict[str, str]], step_id: str, state: WorkflowState) -> None:
+    for step in steps:
+        if step["id"] == step_id:
+            step["state"] = state.value
+
+
+def _audit_event(
+    run: DemoRun,
+    *,
+    suffix: str,
+    occurred_at: datetime,
+    actor: str,
+    event_type: str,
+    message: str,
+) -> dict[str, str]:
+    return {
+        "id": f"{run.id}-evt-{suffix}-{len(run.audit_events) + 1}",
+        "occurred_at": occurred_at.isoformat(),
+        "actor": actor,
+        "event_type": event_type,
+        "message": message,
+    }

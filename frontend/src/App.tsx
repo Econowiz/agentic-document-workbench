@@ -1,6 +1,5 @@
 import {
   Activity,
-  AlertTriangle,
   Braces,
   CheckCircle2,
   ClipboardCheck,
@@ -15,6 +14,7 @@ import {
   Play,
   Plus,
   SearchCheck,
+  Send,
   ShieldCheck,
   Upload,
 } from "lucide-react";
@@ -100,7 +100,18 @@ type DemoRun = {
   };
   evidence: EvidenceSnippet[];
   audit_events: AuditEvent[];
-  action_payload: Record<string, unknown> | null;
+  action_payload: ActionPayload | null;
+};
+
+type ActionPayload = {
+  status: "prepared" | "approved" | "executed";
+  idempotency_key: string;
+  adapter: string;
+  publication_number: string;
+  lots: { id: string; title: string; main_cpv: string }[];
+  security_scan: { status: "passed" | "blocked"; findings: string[] };
+  approval: { approved_by: string; approved_at: string } | null;
+  execution: { status: string; external_id: string; idempotent_replay: boolean } | null;
 };
 
 type RunSummary = {
@@ -118,6 +129,25 @@ type RunSummary = {
 
 type ViewId = "workbench" | "runs" | "evals" | "audit";
 
+type EvalRun = {
+  id: string;
+  created_at: string;
+  status: "passed" | "failed";
+  metrics: { name: string; value: number; threshold: number; passed: boolean }[];
+  samples: {
+    publication_number: string;
+    language: string;
+    notice_type: string;
+    lot_count_expected: number;
+    lot_count_actual: number;
+    required_field_completeness: number;
+    deadline_match: boolean;
+    notice_type_match: boolean;
+    evidence_count: number;
+    passed: boolean;
+  }[];
+};
+
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
 
 const navConfig: { id: ViewId; label: string; icon: LucideIcon }[] = [
@@ -133,6 +163,7 @@ const fallbackWorkflowSteps: WorkflowStep[] = [
   { id: "normalized", label: "Normalized", state: "pending" },
   { id: "validated", label: "Validated", state: "pending" },
   { id: "review", label: "Review", state: "pending" },
+  { id: "security_scan", label: "Security Scan", state: "pending" },
   { id: "action", label: "Action", state: "pending" },
 ];
 
@@ -140,11 +171,13 @@ export function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [run, setRun] = useState<DemoRun | null>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
+  const [evalRun, setEvalRun] = useState<EvalRun | null>(null);
   const [activeView, setActiveView] = useState<ViewId>("workbench");
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [creatingRun, setCreatingRun] = useState(false);
   const [uploadingRun, setUploadingRun] = useState(false);
   const [correctingReview, setCorrectingReview] = useState(false);
+  const [actionBusy, setActionBusy] = useState<"prepare" | "approve" | "execute" | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -156,26 +189,37 @@ export function App() {
     return (await runsResponse.json()) as RunSummary[];
   }
 
+  async function fetchEvalRun() {
+    const response = await fetch(`${apiBaseUrl}/api/evals/latest`);
+    if (!response.ok) {
+      throw new Error("Eval endpoint returned a non-OK response.");
+    }
+    return (await response.json()) as EvalRun;
+  }
+
   useEffect(() => {
     let cancelled = false;
 
     async function loadShellData() {
       try {
-        const [healthResponse, runResponse] = await Promise.all([
+        const [healthResponse, runResponse, evalResponse] = await Promise.all([
           fetch(`${apiBaseUrl}/health`),
           fetch(`${apiBaseUrl}/api/runs/sample`),
+          fetch(`${apiBaseUrl}/api/evals/latest`),
         ]);
-        if (!healthResponse.ok || !runResponse.ok) {
+        if (!healthResponse.ok || !runResponse.ok || !evalResponse.ok) {
           throw new Error("API returned a non-OK response.");
         }
-        const [healthPayload, runPayload] = await Promise.all([
+        const [healthPayload, runPayload, evalPayload] = await Promise.all([
           healthResponse.json() as Promise<Health>,
           runResponse.json() as Promise<DemoRun>,
+          evalResponse.json() as Promise<EvalRun>,
         ]);
         const runsPayload = await fetchRunSummaries();
         if (!cancelled) {
           setHealth(healthPayload);
           setRun(runPayload);
+          setEvalRun(evalPayload);
           setRuns(runsPayload);
           setSelectedRunId(runPayload.id);
           setApiError(null);
@@ -287,6 +331,33 @@ export function App() {
     }
   }
 
+  async function runActionStep(step: "prepare" | "approve" | "execute") {
+    if (!run) return;
+
+    setActionBusy(step);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/runs/${run.id}/action/${step}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: `Operator requested ${step}.` }),
+      });
+      if (!response.ok) {
+        throw new Error(`Action ${step} returned a non-OK response.`);
+      }
+      const payload = (await response.json()) as DemoRun;
+      const [runsPayload, evalPayload] = await Promise.all([fetchRunSummaries(), fetchEvalRun()]);
+      setRun(payload);
+      setRuns(runsPayload);
+      setEvalRun(evalPayload);
+      setSelectedRunId(payload.id);
+      setApiError(null);
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "API unavailable");
+    } finally {
+      setActionBusy(null);
+    }
+  }
+
   const healthLabel = useMemo(() => {
     if (apiError) return "API offline";
     if (!health) return "Checking API";
@@ -301,6 +372,14 @@ export function App() {
   const deadlineTime = lots[0]?.submission_deadline_time ?? "not loaded";
   const correctionApplied = Boolean(
     run?.audit_events.some((event) => event.event_type === "human_review.correction_applied"),
+  );
+  const actionStatus = run?.action_payload?.status ?? "not prepared";
+  const canPrepareAction = Boolean(run && run.status === "ready_for_action" && !run.action_payload);
+  const canApproveAction = Boolean(
+    run && run.status === "action_prepared" && run.action_payload?.status === "prepared",
+  );
+  const canExecuteAction = Boolean(
+    run && run.status === "action_approved" && run.action_payload?.status === "approved",
   );
 
   return (
@@ -470,8 +549,8 @@ export function App() {
                     <ReviewItem
                       icon={Lock}
                       label="Action"
-                      tone="warning"
-                      value={run?.action_payload ? "ready" : "disabled"}
+                      tone={run?.action_payload ? "success" : "warning"}
+                      value={actionStatus}
                     />
                   </div>
                   <div className="mt-4 rounded-md border border-[#ffd7bd] bg-[#fff8f2] p-3 text-sm">
@@ -497,9 +576,41 @@ export function App() {
                           : "Apply deadline correction"}
                     </button>
                   </div>
-                  <button className="mt-5 w-full rounded-md bg-ink px-4 py-2.5 text-sm font-medium text-white" disabled type="button">
-                    Approve action disabled
-                  </button>
+                  <div className="mt-4 rounded-md border border-line bg-[#fbfcfe] p-3 text-sm">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="font-medium text-ink">Mock ERP action</p>
+                        <p className="mt-1 text-xs text-muted">
+                          {run?.action_payload?.idempotency_key
+                            ? `Key ${run.action_payload.idempotency_key.slice(0, 12)}...`
+                            : "Prepare after review correction"}
+                        </p>
+                      </div>
+                      <span className="rounded bg-[#eef4ff] px-2 py-1 text-xs font-medium text-accent">
+                        {run?.action_payload?.adapter ?? "mock_erp"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2">
+                      <ActionButton
+                        disabled={!canPrepareAction || actionBusy !== null}
+                        icon={ShieldCheck}
+                        label={actionBusy === "prepare" ? "Preparing" : "Prepare"}
+                        onClick={() => void runActionStep("prepare")}
+                      />
+                      <ActionButton
+                        disabled={!canApproveAction || actionBusy !== null}
+                        icon={CheckCircle2}
+                        label={actionBusy === "approve" ? "Approving" : "Approve"}
+                        onClick={() => void runActionStep("approve")}
+                      />
+                      <ActionButton
+                        disabled={!canExecuteAction || actionBusy !== null}
+                        icon={Send}
+                        label={actionBusy === "execute" ? "Executing" : "Execute"}
+                        onClick={() => void runActionStep("execute")}
+                      />
+                    </div>
+                  </div>
                 </Panel>
               </div>
             </div>
@@ -512,14 +623,14 @@ export function App() {
           ) : activeView === "audit" ? (
             <AuditView run={run} />
           ) : (
-            <PlaceholderView />
+            <EvalsView evalRun={evalRun} />
           )}
 
           <footer className="border-t border-line bg-panel px-6 py-3">
             <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2 xl:grid-cols-4">
               <BottomTab label="Extracted JSON" value={`${lots.length || 3} lots`} />
               <BottomTab label="Evidence" value={`${run?.evidence?.length ?? 0} snippets`} />
-              <BottomTab label="API Payload" value={run?.action_payload ? "ready" : "disabled"} />
+              <BottomTab label="API Payload" value={run?.action_payload?.status ?? "disabled"} />
               <BottomTab label="Audit Events" value={`${run?.audit_events?.length ?? 0} events`} />
             </div>
           </footer>
@@ -619,12 +730,61 @@ function AuditView({ run }: { run: DemoRun | null }) {
   );
 }
 
-function PlaceholderView() {
+function EvalsView({ evalRun }: { evalRun: EvalRun | null }) {
+  const metrics = evalRun?.metrics ?? [];
+  const samples = evalRun?.samples ?? [];
+
   return (
     <div className="flex-1 p-4">
-      <Panel title="Evals" icon={AlertTriangle}>
-        <div className="rounded-md border border-line bg-[#fbfcfe] p-6 text-sm text-muted">
-          Evaluation runs stay parked until the deterministic procurement review path is useful end to end.
+      <Panel title="Evals" icon={Gauge}>
+        <div className="mb-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
+          <Metric label="Status" value={evalRun?.status ?? "loading"} />
+          <Metric label="Samples" value={`${samples.length} TED notices`} />
+          <Metric label="Gate" value={evalRun?.status === "passed" ? "passing" : "pending"} />
+        </div>
+        <div className="mb-4 grid grid-cols-1 gap-3 text-sm lg:grid-cols-3">
+          {metrics.map((metric) => (
+            <div key={metric.name} className="rounded-md border border-line bg-[#fbfcfe] p-4">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="font-medium">{metric.name.replaceAll("_", " ")}</span>
+                <span className={metric.passed ? "text-success" : "text-warning"}>
+                  {metric.passed ? "pass" : "fail"}
+                </span>
+              </div>
+              <p className="text-sm text-muted">
+                {metric.value} / threshold {metric.threshold}
+              </p>
+            </div>
+          ))}
+        </div>
+        <div className="overflow-hidden rounded-md border border-line">
+          <div className="grid grid-cols-[120px_80px_90px_1fr] gap-3 bg-[#f8fafc] px-4 py-3 text-xs font-medium uppercase tracking-wide text-muted md:grid-cols-[140px_80px_90px_120px_120px_1fr]">
+            <span>Publication</span>
+            <span>Lang</span>
+            <span>Type</span>
+            <span className="hidden md:block">Lots</span>
+            <span className="hidden md:block">Evidence</span>
+            <span>Status</span>
+          </div>
+          <div className="divide-y divide-line">
+            {samples.map((sample) => (
+              <div
+                key={sample.publication_number}
+                className="grid grid-cols-[120px_80px_90px_1fr] gap-3 bg-panel px-4 py-4 text-sm md:grid-cols-[140px_80px_90px_120px_120px_1fr]"
+              >
+                <span className="font-medium">{sample.publication_number}</span>
+                <span className="text-muted">{sample.language}</span>
+                <span className="text-muted">{sample.notice_type}</span>
+                <span className="hidden text-muted md:block">
+                  {sample.lot_count_actual}/{sample.lot_count_expected}
+                </span>
+                <span className="hidden text-muted md:block">{sample.evidence_count} snippets</span>
+                <span className={sample.passed ? "text-success" : "text-warning"}>
+                  {sample.passed ? "passed" : "needs attention"}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       </Panel>
     </div>
@@ -731,6 +891,30 @@ function ReviewItem({
       </div>
       <span className="text-right text-muted">{value}</span>
     </div>
+  );
+}
+
+function ActionButton({
+  disabled,
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  disabled: boolean;
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className="flex items-center justify-center gap-2 rounded-md bg-ink px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-[#d7dde6] disabled:text-muted"
+      disabled={disabled}
+      onClick={onClick}
+      type="button"
+    >
+      <Icon size={16} />
+      {label}
+    </button>
   );
 }
 

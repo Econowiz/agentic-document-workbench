@@ -44,6 +44,7 @@ def test_sample_run_endpoint() -> None:
     assert body["current_step"] == "review"
     assert body["document"]["publication_number"] == "143002-2026"
     assert body["document"]["lot_count"] == 3
+    assert body["workflow_steps"][5] == {"id": "security_scan", "label": "Security Scan", "state": "pending"}
     assert body["extracted_notice"]["validation"]["schema_valid"] is True
     assert [lot["id"] for lot in body["extracted_notice"]["lots"]] == [
         "LOT-0001",
@@ -191,7 +192,9 @@ def test_review_correction_updates_notice_and_audit_trail() -> None:
     body = response.json()
     assert body["current_step"] == "action"
     assert body["workflow_steps"][4] == {"id": "review", "label": "Review", "state": "complete"}
-    assert body["workflow_steps"][5] == {"id": "action", "label": "Action", "state": "active"}
+    assert body["workflow_steps"][5] == {"id": "security_scan", "label": "Security Scan", "state": "active"}
+    assert body["workflow_steps"][6] == {"id": "action", "label": "Action", "state": "pending"}
+    assert body["status"] == "ready_for_action"
     assert {
         lot["submission_deadline_time"]
         for lot in body["extracted_notice"]["lots"]
@@ -200,6 +203,56 @@ def test_review_correction_updates_notice_and_audit_trail() -> None:
     assert body["audit_events"][-1]["event_type"] == "human_review.correction_applied"
     assert body["audit_events"][-1]["actor"] == "Demo Operator"
     assert listed.json()[0]["audit_event_count"] == 6
+
+
+def test_action_prepare_approve_execute_is_ordered_and_idempotent() -> None:
+    install_sqlite_override()
+
+    try:
+        client.get("/api/runs/sample")
+        early_prepare = client.post(f"/api/runs/{SAMPLE_RUN_ID}/action/prepare")
+        client.post(
+            f"/api/runs/{SAMPLE_RUN_ID}/review/correction",
+            json={
+                "field": "submission_deadline_time",
+                "corrected_value": "23:00:00 Europe/Zurich confirmed",
+                "note": "Reviewer resolved conflicting timezone wording.",
+            },
+        )
+        prepared = client.post(f"/api/runs/{SAMPLE_RUN_ID}/action/prepare")
+        approved = client.post(f"/api/runs/{SAMPLE_RUN_ID}/action/approve")
+        executed = client.post(f"/api/runs/{SAMPLE_RUN_ID}/action/execute")
+        replay = client.post(f"/api/runs/{SAMPLE_RUN_ID}/action/execute")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert early_prepare.status_code == 409
+    assert prepared.status_code == 200
+    prepared_body = prepared.json()
+    assert prepared_body["status"] == "action_prepared"
+    assert prepared_body["workflow_steps"][5]["state"] == "complete"
+    assert prepared_body["workflow_steps"][6]["state"] == "active"
+    assert prepared_body["action_payload"]["status"] == "prepared"
+    assert len(prepared_body["action_payload"]["idempotency_key"]) == 64
+    assert prepared_body["audit_events"][-2]["event_type"] == "security.scan_passed"
+    assert prepared_body["audit_events"][-1]["event_type"] == "action.prepared"
+
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "action_approved"
+    assert approved.json()["action_payload"]["approval"]["approved_by"] == "Demo Operator"
+
+    assert executed.status_code == 200
+    executed_body = executed.json()
+    assert executed_body["status"] == "completed"
+    assert executed_body["current_step"] == "completed"
+    assert executed_body["action_payload"]["status"] == "executed"
+    assert executed_body["action_payload"]["execution"]["external_id"] == "MOCK-ERP-11111111"
+    assert executed_body["audit_events"][-2]["event_type"] == "tool.authorization_passed"
+    assert executed_body["audit_events"][-1]["event_type"] == "action.executed"
+
+    assert replay.status_code == 200
+    assert replay.json()["action_payload"] == executed_body["action_payload"]
+    assert len(replay.json()["audit_events"]) == len(executed_body["audit_events"])
 
 
 def test_run_detail_endpoint_returns_persisted_run() -> None:

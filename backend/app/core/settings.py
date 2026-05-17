@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     model_provider: str = "fake"
     gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_api_surface: str = "vertex"
+    gemini_project_id: str | None = None
+    gemini_location: str = "europe-west4"
     demo_operator_name: str = "Demo Operator"
     upload_storage_dir: str = "data/uploads"
     max_upload_bytes: int = 10 * 1024 * 1024

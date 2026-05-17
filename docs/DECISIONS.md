@@ -2,6 +2,12 @@
 
 Architecture and tooling decisions, with the reasoning recorded at the time. New entries go on top.
 
+## 2026-05-17: Gemini adapter uses Vertex AI in europe-west4 by default
+
+The real Gemini adapter defaults to Vertex AI with `GEMINI_LOCATION=europe-west4`. AI Studio remains possible through configuration, but the portfolio default is Vertex because it fits the procurement data-sensitivity story and keeps model-region, project, and secret handling explicit.
+
+FakeProvider remains the default for tests, CI, and no-key local demos. Gemini is opt-in through `MODEL_PROVIDER=gemini` plus Vertex project/location configuration.
+
 ## 2026-05-16 (session 11): Phase 0 = local Docker skeleton first; live deploy deferred; no auth
 
 Phase 0 closes the remaining deployment decision as **local Docker Compose first**. A public live URL is deferred until the local API and UI demo work. Later deployment preference is Railway or Render for a fast portfolio link; Cloud Run remains the enterprise/GCP option if the Vertex AI story becomes central.
@@ -31,7 +37,7 @@ Why Gemini as the single MVP provider:
 Deferred (recorded so future-me doesn't relitigate):
 
 - Specific Gemini model tier (Pro vs Flash, latest snapshot vs pinned) — choose at implementation time based on per-call latency and cost observed on real Tier-A samples.
-- Vertex AI (europe-west region) vs AI Studio API surface — leaning Vertex EU region for the data-sensitivity story consistent with the Langfuse self-host argument, but defer until Phase 0 secrets handling is on the table.
+- ~~Vertex AI (europe-west region) vs AI Studio API surface~~ — resolved 2026-05-17 as Vertex AI in `europe-west4` by default, with AI Studio still available through configuration.
 
 What this supersedes: the brief's "Claude support is valuable for Swiss-market relevance, but OpenAI support is also acceptable" framing, and the earlier "Open decisions / Model provider for first adapter" entry below. Both treated Claude/OpenAI as the two-way choice. The actual workload fit and cost shape favour Gemini, and "first adapter" was the wrong frame — we want **one** real adapter for the MVP, not the first of many.
 

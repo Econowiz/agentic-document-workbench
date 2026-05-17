@@ -9,6 +9,8 @@ from app.core.model_provider import get_model_provider
 from app.core.settings import get_settings
 from app.core.uploads import store_pdf_upload
 from app.domains.runs import (
+    ActionRequest,
+    ActionStateError,
     DemoRun,
     ReviewCorrection,
     RunSummary,
@@ -16,6 +18,7 @@ from app.domains.runs import (
     build_demo_run,
     build_new_demo_run,
 )
+from app.domains.procurement.workflow import run_action_transition_graph
 from app.persistence.run_repository import RunRepository
 
 router = APIRouter(prefix="/runs", tags=["runs"])
@@ -24,7 +27,7 @@ router = APIRouter(prefix="/runs", tags=["runs"])
 @router.get("/sample", response_model=DemoRun)
 async def sample_run(session: Session = Depends(get_session)) -> DemoRun:
     settings = get_settings()
-    provider = get_model_provider(settings.model_provider)
+    provider = get_model_provider(settings.model_provider, settings=settings)
     run = await build_demo_run(provider=provider, operator_name=settings.demo_operator_name)
     return RunRepository(session).upsert_run(run)
 
@@ -37,7 +40,7 @@ def list_runs(session: Session = Depends(get_session)) -> list[RunSummary]:
 @router.post("", response_model=DemoRun, status_code=status.HTTP_201_CREATED)
 async def create_run(session: Session = Depends(get_session)) -> DemoRun:
     settings = get_settings()
-    provider = get_model_provider(settings.model_provider)
+    provider = get_model_provider(settings.model_provider, settings=settings)
     run = await build_new_demo_run(provider=provider, operator_name=settings.demo_operator_name)
     return RunRepository(session).upsert_run(run)
 
@@ -48,7 +51,7 @@ async def upload_run(
     session: Session = Depends(get_session),
 ) -> DemoRun:
     settings = get_settings()
-    provider = get_model_provider(settings.model_provider)
+    provider = get_model_provider(settings.model_provider, settings=settings)
     run_id = uuid4()
     source_path = await store_pdf_upload(
         file,
@@ -84,6 +87,75 @@ def apply_correction(
         actor=settings.demo_operator_name,
     )
     return repository.upsert_run(corrected)
+
+
+@router.post("/{run_id}/action/prepare", response_model=DemoRun)
+def prepare_run_action(
+    run_id: UUID,
+    request: ActionRequest | None = None,
+    session: Session = Depends(get_session),
+) -> DemoRun:
+    settings = get_settings()
+    repository = RunRepository(session)
+    try:
+        run = repository.get_run(str(run_id))
+        prepared = run_action_transition_graph(
+            run=run,
+            actor=settings.demo_operator_name,
+            transition="prepare",
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Run not found") from exc
+    except ActionStateError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    return repository.upsert_run(prepared)
+
+
+@router.post("/{run_id}/action/approve", response_model=DemoRun)
+def approve_run_action(
+    run_id: UUID,
+    request: ActionRequest | None = None,
+    session: Session = Depends(get_session),
+) -> DemoRun:
+    settings = get_settings()
+    repository = RunRepository(session)
+    try:
+        run = repository.get_run(str(run_id))
+        approved = run_action_transition_graph(
+            run=run,
+            actor=settings.demo_operator_name,
+            transition="approve",
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Run not found") from exc
+    except ActionStateError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    return repository.upsert_run(approved)
+
+
+@router.post("/{run_id}/action/execute", response_model=DemoRun)
+def execute_run_action(
+    run_id: UUID,
+    request: ActionRequest | None = None,
+    session: Session = Depends(get_session),
+) -> DemoRun:
+    settings = get_settings()
+    repository = RunRepository(session)
+    try:
+        run = repository.get_run(str(run_id))
+        executed = run_action_transition_graph(
+            run=run,
+            actor=settings.demo_operator_name,
+            transition="execute",
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Run not found") from exc
+    except ActionStateError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    return repository.upsert_run(executed)
 
 
 @router.get("/{run_id}", response_model=DemoRun)

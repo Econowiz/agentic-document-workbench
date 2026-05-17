@@ -1,0 +1,28 @@
+{
+  "samples": [
+    {
+      "publication_number": "143002-2026",
+      "language": "FRA",
+      "notice_type": "call",
+      "lot_count": 3,
+      "deadline_date": "2026-04-24",
+      "main_cpv": "45232210"
+    },
+    {
+      "publication_number": "143577-2026",
+      "language": "DEU",
+      "notice_type": "call",
+      "lot_count": 1,
+      "deadline_date": "2026-04-11",
+      "main_cpv": "45421146"
+    },
+    {
+      "publication_number": "146139-2026",
+      "language": "ITA",
+      "notice_type": "award",
+      "lot_count": 1,
+      "deadline_date": "2026-02-14",
+      "main_cpv": "45233120"
+    }
+  ]
+}
