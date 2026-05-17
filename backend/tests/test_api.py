@@ -30,6 +30,35 @@ def test_health_endpoint() -> None:
     assert body["model_provider"] == "fake"
 
 
+def test_eval_model_comparison_endpoint_uses_fake_candidate() -> None:
+    response = client.get("/api/evals/model-comparison?provider=fake")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["baseline_provider"] == "ted_xml"
+    assert body["candidate_provider"] == "fake"
+    assert body["status"] == "passed"
+    assert {sample["publication_number"] for sample in body["samples"]} == {
+        "143002-2026",
+        "143577-2026",
+        "146139-2026",
+    }
+
+
+def test_eval_model_comparison_endpoint_rejects_unconfigured_gemini(monkeypatch) -> None:
+    monkeypatch.setenv("GEMINI_API_SURFACE", "vertex")
+    monkeypatch.setenv("GEMINI_PROJECT_ID", "")
+    get_settings.cache_clear()
+
+    try:
+        response = client.get("/api/evals/model-comparison?provider=gemini")
+    finally:
+        get_settings.cache_clear()
+
+    assert response.status_code == 409
+    assert "Gemini" in response.json()["detail"]
+
+
 def test_sample_run_endpoint() -> None:
     install_sqlite_override()
 

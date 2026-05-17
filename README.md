@@ -15,7 +15,7 @@ Two verticals share one engine:
 
 ## Status
 
-Vertical 1 now runs a deterministic procurement path for TED sample `143002-2026`: PyMuPDF parsing/cleanup, a Pydantic notice schema, FakeProvider structured output, workflow states, evidence snippets, Postgres-backed run persistence, upload-backed run creation, human deadline correction, deterministic security scan, mock ERP action preparation/approval/execution with idempotency, evals over three TED samples, audit events, and a small LangGraph action wrapper. Gemini is wired as an opt-in provider behind the same interface; the default remains no-key `FakeProvider`. Auth, tenanting, real downstream writes, async workers, and public deployment are still out of scope.
+Vertical 1 now runs a deterministic procurement path for TED sample `143002-2026`: PyMuPDF parsing/cleanup, a Pydantic notice schema, FakeProvider structured output, workflow states, evidence snippets, Postgres-backed run persistence, upload-backed run creation, human deadline correction, deterministic security scan, mock ERP action preparation/approval/execution with idempotency, evals over three TED samples, provider-vs-XML eval comparison, audit events, and a small LangGraph action wrapper. Gemini is wired as an opt-in provider behind the same interface; the default remains no-key `FakeProvider`. Auth, tenanting, real downstream writes, async workers, and public deployment are still out of scope.
 
 ## What this project proves
 

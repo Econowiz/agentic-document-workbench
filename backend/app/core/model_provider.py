@@ -1,8 +1,11 @@
+import re
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict
 
 from app.core.settings import Settings
+
+TED_PUBLICATION_PATTERN = re.compile(r"\b\d{6}-\d{4}\b")
 
 
 class ModelRequest(BaseModel):
@@ -29,13 +32,27 @@ class FakeProvider:
     name = "fake"
 
     async def generate_structured(self, request: ModelRequest) -> ModelResponse:
-        if request.schema_name == "procurement.notice.v1":
+        from app.domains.procurement.evals import PROCUREMENT_EVAL_PREDICTION_SCHEMA
+        from app.domains.procurement.schemas import PROCUREMENT_NOTICE_SCHEMA
+
+        if request.schema_name == PROCUREMENT_NOTICE_SCHEMA:
             from app.domains.procurement.fixtures import build_ted_143002_notice_payload
 
             return ModelResponse(
                 provider=self.name,
                 content="Deterministic fake extraction for TED 143002-2026.",
                 structured=build_ted_143002_notice_payload(),
+            )
+
+        if request.schema_name == PROCUREMENT_EVAL_PREDICTION_SCHEMA:
+            from app.domains.procurement.evals import extract_eval_prediction_from_ted_xml
+
+            publication_number = _publication_number_from_prompt(request.prompt)
+            prediction = extract_eval_prediction_from_ted_xml(publication_number)
+            return ModelResponse(
+                provider=self.name,
+                content=f"Deterministic fake eval prediction for TED {publication_number}.",
+                structured=prediction.model_dump(),
             )
 
         return ModelResponse(
@@ -104,4 +121,12 @@ def get_model_provider(provider_name: str, settings: Settings | None = None) -> 
             raise ValueError(msg)
         return GeminiProvider(settings)
     msg = f"Unsupported model provider: {provider_name}"
+    raise ValueError(msg)
+
+
+def _publication_number_from_prompt(prompt: str) -> str:
+    match = TED_PUBLICATION_PATTERN.search(prompt)
+    if match:
+        return match.group(0)
+    msg = "FakeProvider eval prediction requests must include a TED publication number."
     raise ValueError(msg)

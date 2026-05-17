@@ -20,4 +20,8 @@ CI should fail if schema validity drops by more than 5 percentage points, requir
 
 ## API And UI
 
-`GET /api/evals/latest` returns the latest deterministic eval run. The frontend Evals tab renders the aggregate metrics and per-sample rows.
+`GET /api/evals/latest` returns the latest deterministic XML-baseline eval run. The frontend Evals tab renders the aggregate metrics and per-sample rows.
+
+`GET /api/evals/model-comparison?provider=fake` compares a provider candidate against the XML baseline using the same gold sample list. The default no-key comparison uses `FakeProvider`, which returns XML-derived compact predictions through the same `ModelProvider` contract used by Gemini. This proves the provider/eval boundary without requiring credentials or letting a model call define the baseline.
+
+For a live model smoke, call the same endpoint with `provider=gemini` after configuring the Gemini environment. Missing Gemini dependencies or credentials return a `409` with the configuration error instead of silently falling back to fake output.

@@ -148,7 +148,36 @@ type EvalRun = {
   }[];
 };
 
+type EvalPrediction = {
+  publication_number: string;
+  language: string;
+  notice_type: string;
+  lot_count: number;
+  deadline_date: string | null;
+  main_cpv: string;
+  evidence_count: number;
+};
+
+type EvalComparisonRun = {
+  id: string;
+  created_at: string;
+  baseline_provider: string;
+  candidate_provider: string;
+  status: "passed" | "failed";
+  metrics: { name: string; value: number; threshold: number; passed: boolean }[];
+  samples: {
+    publication_number: string;
+    notice_type: string;
+    baseline: EvalPrediction;
+    candidate: EvalPrediction;
+    field_matches: Record<string, boolean>;
+    required_field_completeness: number;
+    passed: boolean;
+  }[];
+};
+
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
+const defaultEvalCandidateProvider = "fake";
 
 const navConfig: { id: ViewId; label: string; icon: LucideIcon }[] = [
   { id: "workbench", label: "Workbench", icon: PanelLeft },
@@ -172,6 +201,7 @@ export function App() {
   const [run, setRun] = useState<DemoRun | null>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [evalRun, setEvalRun] = useState<EvalRun | null>(null);
+  const [evalComparison, setEvalComparison] = useState<EvalComparisonRun | null>(null);
   const [activeView, setActiveView] = useState<ViewId>("workbench");
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [creatingRun, setCreatingRun] = useState(false);
@@ -197,29 +227,40 @@ export function App() {
     return (await response.json()) as EvalRun;
   }
 
+  async function fetchEvalComparison() {
+    const response = await fetch(
+      `${apiBaseUrl}/api/evals/model-comparison?provider=${defaultEvalCandidateProvider}`,
+    );
+    if (!response.ok) {
+      throw new Error("Eval comparison endpoint returned a non-OK response.");
+    }
+    return (await response.json()) as EvalComparisonRun;
+  }
+
   useEffect(() => {
     let cancelled = false;
 
     async function loadShellData() {
       try {
-        const [healthResponse, runResponse, evalResponse] = await Promise.all([
+        const [healthResponse, runResponse, evalPayload, comparisonPayload] = await Promise.all([
           fetch(`${apiBaseUrl}/health`),
           fetch(`${apiBaseUrl}/api/runs/sample`),
-          fetch(`${apiBaseUrl}/api/evals/latest`),
+          fetchEvalRun(),
+          fetchEvalComparison(),
         ]);
-        if (!healthResponse.ok || !runResponse.ok || !evalResponse.ok) {
+        if (!healthResponse.ok || !runResponse.ok) {
           throw new Error("API returned a non-OK response.");
         }
-        const [healthPayload, runPayload, evalPayload] = await Promise.all([
+        const [healthPayload, runPayload] = await Promise.all([
           healthResponse.json() as Promise<Health>,
           runResponse.json() as Promise<DemoRun>,
-          evalResponse.json() as Promise<EvalRun>,
         ]);
         const runsPayload = await fetchRunSummaries();
         if (!cancelled) {
           setHealth(healthPayload);
           setRun(runPayload);
           setEvalRun(evalPayload);
+          setEvalComparison(comparisonPayload);
           setRuns(runsPayload);
           setSelectedRunId(runPayload.id);
           setApiError(null);
@@ -345,10 +386,15 @@ export function App() {
         throw new Error(`Action ${step} returned a non-OK response.`);
       }
       const payload = (await response.json()) as DemoRun;
-      const [runsPayload, evalPayload] = await Promise.all([fetchRunSummaries(), fetchEvalRun()]);
+      const [runsPayload, evalPayload, comparisonPayload] = await Promise.all([
+        fetchRunSummaries(),
+        fetchEvalRun(),
+        fetchEvalComparison(),
+      ]);
       setRun(payload);
       setRuns(runsPayload);
       setEvalRun(evalPayload);
+      setEvalComparison(comparisonPayload);
       setSelectedRunId(payload.id);
       setApiError(null);
     } catch (error) {
@@ -623,7 +669,7 @@ export function App() {
           ) : activeView === "audit" ? (
             <AuditView run={run} />
           ) : (
-            <EvalsView evalRun={evalRun} />
+            <EvalsView evalRun={evalRun} evalComparison={evalComparison} />
           )}
 
           <footer className="border-t border-line bg-panel px-6 py-3">
@@ -730,9 +776,17 @@ function AuditView({ run }: { run: DemoRun | null }) {
   );
 }
 
-function EvalsView({ evalRun }: { evalRun: EvalRun | null }) {
+function EvalsView({
+  evalRun,
+  evalComparison,
+}: {
+  evalRun: EvalRun | null;
+  evalComparison: EvalComparisonRun | null;
+}) {
   const metrics = evalRun?.metrics ?? [];
   const samples = evalRun?.samples ?? [];
+  const comparisonMetrics = evalComparison?.metrics ?? [];
+  const comparisonSamples = evalComparison?.samples ?? [];
 
   return (
     <div className="flex-1 p-4">
@@ -756,6 +810,51 @@ function EvalsView({ evalRun }: { evalRun: EvalRun | null }) {
               </p>
             </div>
           ))}
+        </div>
+        <div className="mb-4 rounded-md border border-line bg-[#fbfcfe] p-4">
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold">Provider comparison</p>
+              <p className="mt-1 text-xs text-muted">
+                {evalComparison
+                  ? `${evalComparison.candidate_provider} candidate vs ${evalComparison.baseline_provider} baseline`
+                  : "loading"}
+              </p>
+            </div>
+            <span
+              className={`w-fit rounded px-2 py-1 text-xs font-medium ${
+                evalComparison?.status === "passed"
+                  ? "bg-[#f3fbf5] text-success"
+                  : "bg-[#fff8f2] text-warning"
+              }`}
+            >
+              {evalComparison?.status ?? "pending"}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
+            {comparisonMetrics.map((metric) => (
+              <Metric
+                key={metric.name}
+                label={metric.name.replaceAll("_", " ")}
+                value={`${metric.value}/${metric.threshold}`}
+              />
+            ))}
+            {comparisonMetrics.length === 0 ? (
+              <Metric label="Comparison" value="loading" />
+            ) : null}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2 text-xs">
+            {comparisonSamples.map((sample) => (
+              <span
+                key={sample.publication_number}
+                className={`rounded px-2 py-1 font-medium ${
+                  sample.passed ? "bg-[#eef4ff] text-accent" : "bg-[#fff8f2] text-warning"
+                }`}
+              >
+                {sample.publication_number}: {sample.passed ? "match" : "review"}
+              </span>
+            ))}
+          </div>
         </div>
         <div className="overflow-hidden rounded-md border border-line">
           <div className="grid grid-cols-[120px_80px_90px_1fr] gap-3 bg-[#f8fafc] px-4 py-3 text-xs font-medium uppercase tracking-wide text-muted md:grid-cols-[140px_80px_90px_120px_120px_1fr]">

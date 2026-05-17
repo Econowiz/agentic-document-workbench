@@ -1,16 +1,22 @@
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from xml.etree import ElementTree
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domains.procurement.parser import REPO_ROOT
 
+if TYPE_CHECKING:
+    from app.core.model_provider import ModelProvider
+
 
 GOLD_LABELS_PATH = REPO_ROOT / "data" / "gold" / "procurement_eval_gold.json"
 TED_XML_DIR = REPO_ROOT / "data" / "samples" / "ted"
+BASELINE_PROVIDER = "ted_xml"
+DEFAULT_EVAL_CANDIDATE_PROVIDER = "fake"
+PROCUREMENT_EVAL_PREDICTION_SCHEMA = "procurement.eval_prediction.v1"
 
 
 class EvalMetric(BaseModel):
@@ -37,6 +43,18 @@ class EvalSampleResult(BaseModel):
     passed: bool
 
 
+class EvalPrediction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    publication_number: str
+    language: str
+    notice_type: str
+    lot_count: int = Field(ge=0)
+    deadline_date: str | None
+    main_cpv: str
+    evidence_count: int = Field(ge=0)
+
+
 class EvalRun(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -45,6 +63,30 @@ class EvalRun(BaseModel):
     status: str
     metrics: list[EvalMetric]
     samples: list[EvalSampleResult]
+
+
+class EvalComparisonSample(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    publication_number: str
+    notice_type: str
+    baseline: EvalPrediction
+    candidate: EvalPrediction
+    field_matches: dict[str, bool]
+    required_field_completeness: float
+    passed: bool
+
+
+class EvalComparisonRun(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    created_at: datetime
+    baseline_provider: str
+    candidate_provider: str
+    status: str
+    metrics: list[EvalMetric]
+    samples: list[EvalComparisonSample]
 
 
 def run_procurement_evals(gold_path: Path = GOLD_LABELS_PATH) -> EvalRun:
@@ -87,22 +129,98 @@ def run_procurement_evals(gold_path: Path = GOLD_LABELS_PATH) -> EvalRun:
 def extract_eval_prediction_from_ted_xml(
     publication_number: str,
     xml_dir: Path = TED_XML_DIR,
-) -> dict[str, Any]:
+) -> EvalPrediction:
     xml_path = xml_dir / f"{publication_number}.xml"
     root = ElementTree.parse(xml_path).getroot()
     notice_type = _notice_type_from_root(root)
     lot_ids = sorted(set(_texts(root, "ID", prefix="LOT-")))
     deadline_date = _submission_deadline_date(root) if notice_type == "call" else None
-    prediction = {
-        "publication_number": _publication_number(root),
-        "language": _first_text(root, "NoticeLanguageCode"),
-        "notice_type": notice_type,
-        "lot_count": len(lot_ids),
-        "deadline_date": deadline_date,
-        "main_cpv": _main_cpv(root),
-    }
-    prediction["evidence_count"] = _evidence_count(prediction, lot_ids)
+    publication_number_value = _required_xml_text(_publication_number(root), "publication number")
+    language = _required_xml_text(_first_text(root, "NoticeLanguageCode"), "notice language")
+    main_cpv = _required_xml_text(_main_cpv(root), "main CPV")
+    prediction = EvalPrediction(
+        publication_number=publication_number_value,
+        language=language,
+        notice_type=notice_type,
+        lot_count=len(lot_ids),
+        deadline_date=deadline_date,
+        main_cpv=main_cpv,
+        evidence_count=_evidence_count(
+            {
+                "publication_number": publication_number_value,
+                "language": language,
+                "notice_type": notice_type,
+                "deadline_date": deadline_date,
+                "main_cpv": main_cpv,
+            },
+            lot_ids,
+        ),
+    )
     return prediction
+
+
+async def run_model_comparison(
+    provider: "ModelProvider",
+    gold_path: Path = GOLD_LABELS_PATH,
+    xml_dir: Path = TED_XML_DIR,
+) -> EvalComparisonRun:
+    gold_samples = _load_gold_samples(gold_path)
+    samples = [
+        await _compare_provider_prediction(provider, sample["publication_number"], xml_dir)
+        for sample in gold_samples
+    ]
+    sample_count = len(samples) or 1
+    schema_validity = sum(1 for item in samples if item.passed) / sample_count
+    completeness = sum(item.required_field_completeness for item in samples) / sample_count
+    min_evidence_count = min((item.candidate.evidence_count for item in samples), default=0)
+    metrics = [
+        EvalMetric(
+            name="schema_validity",
+            value=round(schema_validity, 3),
+            threshold=0.95,
+            passed=schema_validity >= 0.95,
+        ),
+        EvalMetric(
+            name="required_field_completeness",
+            value=round(completeness, 3),
+            threshold=0.9,
+            passed=completeness >= 0.9,
+        ),
+        EvalMetric(
+            name="evidence_count_per_run",
+            value=float(min_evidence_count),
+            threshold=2.0,
+            passed=min_evidence_count >= 2,
+        ),
+    ]
+    status = "passed" if all(metric.passed for metric in metrics) else "failed"
+    return EvalComparisonRun(
+        id=f"procurement-eval-comparison-{provider.name}",
+        created_at=datetime.now(timezone.utc),
+        baseline_provider=BASELINE_PROVIDER,
+        candidate_provider=provider.name,
+        status=status,
+        metrics=metrics,
+        samples=samples,
+    )
+
+
+def build_eval_prediction_prompt(
+    publication_number: str,
+    xml_dir: Path = TED_XML_DIR,
+) -> str:
+    xml_path = xml_dir / f"{publication_number}.xml"
+    xml_text = xml_path.read_text(encoding="utf-8")
+    return (
+        "Extract a compact procurement eval prediction as strict JSON for schema "
+        f"{PROCUREMENT_EVAL_PREDICTION_SCHEMA}. Include only these fields: "
+        "publication_number, language, notice_type, lot_count, deadline_date, main_cpv, "
+        "evidence_count. Use notice_type 'call' for ContractNotice and 'award' for "
+        "ContractAwardNotice. Use null for deadline_date on award notices.\n\n"
+        f"publication_number: {publication_number}\n\n"
+        "TED XML source:\n"
+        f"{xml_text}"
+    )
 
 
 def _load_gold_samples(gold_path: Path) -> list[dict[str, Any]]:
@@ -112,12 +230,13 @@ def _load_gold_samples(gold_path: Path) -> list[dict[str, Any]]:
 def _evaluate_sample(gold: dict[str, Any]) -> EvalSampleResult:
     actual = extract_eval_prediction_from_ted_xml(gold["publication_number"])
     required_fields = _required_fields(gold["notice_type"])
-    matched_fields = sum(1 for field in required_fields if actual.get(field) == gold.get(field))
+    actual_data = actual.model_dump()
+    matched_fields = sum(1 for field in required_fields if actual_data.get(field) == gold.get(field))
     completeness = matched_fields / len(required_fields)
-    deadline_match = _deadline_matches(gold, actual)
-    notice_type_match = actual.get("notice_type") == gold.get("notice_type")
-    lot_count_actual = int(actual.get("lot_count", 0))
-    evidence_count = int(actual.get("evidence_count", 0))
+    deadline_match = _deadline_matches(gold, actual_data)
+    notice_type_match = actual.notice_type == gold.get("notice_type")
+    lot_count_actual = actual.lot_count
+    evidence_count = actual.evidence_count
     passed = (
         completeness >= 0.9
         and deadline_match
@@ -139,6 +258,45 @@ def _evaluate_sample(gold: dict[str, Any]) -> EvalSampleResult:
     )
 
 
+async def _compare_provider_prediction(
+    provider: "ModelProvider",
+    publication_number: str,
+    xml_dir: Path,
+) -> EvalComparisonSample:
+    from app.core.model_provider import ModelRequest
+
+    baseline = extract_eval_prediction_from_ted_xml(publication_number, xml_dir)
+    response = await provider.generate_structured(
+        ModelRequest(
+            prompt=build_eval_prediction_prompt(publication_number, xml_dir),
+            schema_name=PROCUREMENT_EVAL_PREDICTION_SCHEMA,
+        )
+    )
+    candidate = EvalPrediction.model_validate(response.structured)
+    required_fields = _required_fields(baseline.notice_type)
+    baseline_data = baseline.model_dump()
+    candidate_data = candidate.model_dump()
+    field_matches = {
+        field: candidate_data.get(field) == baseline_data.get(field)
+        for field in required_fields
+    }
+    completeness = sum(1 for matched in field_matches.values() if matched) / len(required_fields)
+    passed = (
+        completeness >= 0.9
+        and candidate.lot_count == baseline.lot_count
+        and candidate.evidence_count >= 2
+    )
+    return EvalComparisonSample(
+        publication_number=publication_number,
+        notice_type=baseline.notice_type,
+        baseline=baseline,
+        candidate=candidate,
+        field_matches=field_matches,
+        required_field_completeness=round(completeness, 3),
+        passed=passed,
+    )
+
+
 def _required_fields(notice_type: str) -> list[str]:
     fields = ["publication_number", "language", "notice_type", "lot_count", "main_cpv"]
     if notice_type == "call":
@@ -150,6 +308,13 @@ def _deadline_matches(gold: dict[str, Any], actual: dict[str, Any]) -> bool:
     if gold["notice_type"] != "call":
         return gold.get("deadline_date") is None and actual.get("deadline_date") is None
     return actual.get("deadline_date") == gold.get("deadline_date")
+
+
+def _required_xml_text(value: str | None, label: str) -> str:
+    if value:
+        return value
+    msg = f"TED XML is missing required eval field: {label}"
+    raise ValueError(msg)
 
 
 def _notice_type_from_root(root: ElementTree.Element) -> str:

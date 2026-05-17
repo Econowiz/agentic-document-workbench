@@ -328,6 +328,60 @@ const evalRun = {
   ],
 };
 
+const evalPredictionsByPublication: Record<string, {
+  deadline_date: string | null;
+  main_cpv: string;
+}> = {
+  "143002-2026": { deadline_date: "2026-04-24", main_cpv: "45232210" },
+  "143577-2026": { deadline_date: "2026-03-30", main_cpv: "45421146" },
+  "146139-2026": { deadline_date: null, main_cpv: "45000000" },
+};
+
+const evalComparison = {
+  id: "procurement-eval-comparison-fake",
+  created_at: "2026-05-17T10:01:00+02:00",
+  baseline_provider: "ted_xml",
+  candidate_provider: "fake",
+  status: "passed",
+  metrics: [
+    { name: "schema_validity", value: 1, threshold: 0.95, passed: true },
+    { name: "required_field_completeness", value: 1, threshold: 0.9, passed: true },
+    { name: "evidence_count_per_run", value: 5, threshold: 2, passed: true },
+  ],
+  samples: evalRun.samples.map((sample) => ({
+    publication_number: sample.publication_number,
+    notice_type: sample.notice_type,
+    baseline: {
+      publication_number: sample.publication_number,
+      language: sample.language,
+      notice_type: sample.notice_type,
+      lot_count: sample.lot_count_actual,
+      deadline_date: evalPredictionsByPublication[sample.publication_number].deadline_date,
+      main_cpv: evalPredictionsByPublication[sample.publication_number].main_cpv,
+      evidence_count: sample.evidence_count,
+    },
+    candidate: {
+      publication_number: sample.publication_number,
+      language: sample.language,
+      notice_type: sample.notice_type,
+      lot_count: sample.lot_count_actual,
+      deadline_date: evalPredictionsByPublication[sample.publication_number].deadline_date,
+      main_cpv: evalPredictionsByPublication[sample.publication_number].main_cpv,
+      evidence_count: sample.evidence_count,
+    },
+    field_matches: {
+      publication_number: true,
+      language: true,
+      notice_type: true,
+      lot_count: true,
+      deadline_date: true,
+      main_cpv: true,
+    },
+    required_field_completeness: 1,
+    passed: true,
+  })),
+};
+
 const runSummary = {
   id: sampleRun.id,
   domain: sampleRun.domain,
@@ -392,6 +446,12 @@ describe("App", () => {
           return Promise.resolve({
             ok: true,
             json: () => Promise.resolve(evalRun),
+          });
+        }
+        if (url.endsWith("/api/evals/model-comparison?provider=fake")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(evalComparison),
           });
         }
         if (url.endsWith("/api/runs") && init?.method === "POST") {
@@ -599,6 +659,8 @@ describe("App", () => {
     expect(await screen.findByText("3 TED notices")).toBeInTheDocument();
     expect(screen.getByText("143577-2026")).toBeInTheDocument();
     expect(screen.getByText("146139-2026")).toBeInTheDocument();
-    expect(screen.getByText("schema validity")).toBeInTheDocument();
+    expect(screen.getAllByText("schema validity").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("fake candidate vs ted_xml baseline")).toBeInTheDocument();
+    expect(screen.getByText("143002-2026: match")).toBeInTheDocument();
   });
 });
