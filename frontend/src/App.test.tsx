@@ -188,6 +188,14 @@ const legalRun = {
     outcome: "Beschwerde abgewiesen; Zuschlagsentscheid bleibt bestehen.",
     case_type: "public procurement appeal",
     summary: "The court rejected a procurement appeal because the scoring method was documented.",
+    display: {
+      regeste:
+        "Oeffentliche Beschaffung; gerichtliche Ueberpruefung der Bewertung qualitativer Zuschlagskriterien.",
+      formatted_citation: "BGer 4A_123/2025, Urteil vom 12.11.2025, E. 3.2",
+      citation_confidence: "3/3 citations grounded",
+      recommended_action: "Prepare research packet",
+      research_status: "Ready for precedent review",
+    },
     related_precedents: [
       {
         case_id: "BGer 2C_698/2019",
@@ -755,27 +763,48 @@ describe("App", () => {
     expect(screen.getAllByText("143002-2026")).toHaveLength(2);
   });
 
-  it("switches to the legal vertical and renders the research packet", async () => {
+  it("switches to the legal vertical and renders case search plus active case research", async () => {
     render(<App />);
 
     expect(await screen.findByText("API online")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Legal" }));
 
-    expect(await screen.findByText("Legal workbench")).toBeInTheDocument();
-    expect(await screen.findByText("Swiss court decision research")).toBeInTheDocument();
+    expect((await screen.findAllByText("Case Search")).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByText("Swiss case-law research")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Search Swiss case law")).toBeInTheDocument();
     expect(await screen.findByText("BGer 4A_123/2025")).toBeInTheDocument();
-    expect(await screen.findByText("Swiss Federal Supreme Court")).toBeInTheDocument();
-    expect(await screen.findByText("Citations grounded")).toBeInTheDocument();
-    expect((await screen.findAllByText("Research packet")).length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText("Swiss Federal Supreme Court")).length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText("3/3 citations grounded")).length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /BGer 4A_123\/2025/ }));
+
+    expect(await screen.findByText("Active case")).toBeInTheDocument();
+    expect(await screen.findByText("Regeste")).toBeInTheDocument();
+    expect(await screen.findByText(/Oeffentliche Beschaffung/)).toBeInTheDocument();
+    expect(await screen.findByText("Find precedents")).toBeInTheDocument();
+    expect(await screen.findByText("Check citations")).toBeInTheDocument();
+    expect((await screen.findAllByText("Prepare research packet")).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByText("Copy citation")).toBeInTheDocument();
     expect(await screen.findByText("Related precedents")).toBeInTheDocument();
     expect(await screen.findByText("BGer 2C_698/2019")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Check citations" }));
+    expect((await screen.findAllByText("BGE 141 III 28 E. 3.2.4")).length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Prepare research packet" }));
     expect(await screen.findByText("Compare with BGer 2C_698/2019 before advising on an appeal strategy.")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Audit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trace 6/6" }));
+    expect(await screen.findByText("Current stage: research packet")).toBeInTheDocument();
 
-    expect(await screen.findByText("citations.checked")).toBeInTheDocument();
-    expect(await screen.findByText("research_packet.created")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Audit 5" }));
+
+    expect(await screen.findByText(/citations\.checked/)).toBeInTheDocument();
+    expect(await screen.findByText(/research_packet\.created/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Procurement" }));
+    expect((await screen.findAllByText("Tender Queue")).length).toBeGreaterThanOrEqual(1);
   });
 
   it("uploads a PDF and refreshes history", async () => {

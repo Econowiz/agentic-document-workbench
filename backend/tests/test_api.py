@@ -142,6 +142,10 @@ def test_legal_sample_run_endpoint() -> None:
     assert body["extracted_notice"]["schema_name"] == "legal.decision.v1"
     assert body["extracted_notice"]["court"] == "Swiss Federal Supreme Court"
     assert body["extracted_notice"]["outcome"].startswith("Beschwerde abgewiesen")
+    assert body["extracted_notice"]["display"]["regeste"].startswith("Oeffentliche Beschaffung")
+    assert body["extracted_notice"]["display"]["formatted_citation"] == (
+        "BGer 4A_123/2025, Urteil vom 12.11.2025, E. 3.2"
+    )
     assert len(body["extracted_notice"]["citations"]) == 3
     assert len(body["extracted_notice"]["related_precedents"]) == 3
     assert len(body["evidence"]) == 4

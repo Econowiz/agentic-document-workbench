@@ -17,7 +17,7 @@ The system is designed for two verticals on one engine:
 
 Vertical 1 is a reviewer-ready procurement MVP. The default demo is no-key and deterministic: start from a tender queue, open the three-lot Swissgrid notice, review positions, choose `Place bid` or `Pass`, prepare a bid packet, submit it for approval, send the idempotent mock ERP handoff, inspect the audit trail, and view evals over three TED samples.
 
-Vertical 2 is a narrower legal intelligence proof: switch the workbench to Legal, load an OpenCaseLaw-style Swiss Federal Supreme Court decision, inspect metadata, grounded citations, related precedents, a generated research packet, and legal audit events on the same run/audit shell.
+Vertical 2 is a narrower legal intelligence proof: switch the workbench to Legal, start from `Case Search`, open an OpenCaseLaw-style Swiss Federal Supreme Court decision, read the Regeste-led case view, inspect grounded citations and related precedents, copy a formatted citation, prepare the research packet, and inspect legal audit events on the same run/audit shell.
 
 Gemini is wired as an opt-in Vertex AI provider behind the same interface and has a local smoke path, but the public demo, Docker path, and CI stay on `FakeProvider`. Auth, tenanting, real downstream writes, async workers, full legal retrieval evals, and public deployment are intentionally deferred.
 

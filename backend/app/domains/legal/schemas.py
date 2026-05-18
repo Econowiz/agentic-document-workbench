@@ -47,6 +47,16 @@ class ResearchPacket(BaseModel):
     recommended_next_step: str
 
 
+class LegalDisplay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    regeste: str = Field(min_length=1)
+    formatted_citation: str
+    citation_confidence: str
+    recommended_action: str
+    research_status: str
+
+
 class LegalDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -66,3 +76,4 @@ class LegalDecision(BaseModel):
     research_packet: ResearchPacket
     evidence: list[EvidenceSnippet]
     validation: ValidationMetadata
+    display: LegalDisplay | None = None

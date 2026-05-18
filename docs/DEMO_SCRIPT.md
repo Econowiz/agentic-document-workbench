@@ -16,7 +16,11 @@ Open `Evidence`, `Bid packet`, `Trace`, and `Audit`. Show that the run records c
 
 Open `Evals`. Show the three TED samples, the XML-derived baseline, and the no-key provider comparison. The claim is measured: the current eval gate passes on three curated notices, and broader accuracy is not claimed.
 
-Switch the domain toggle to `Legal`. Show the Swiss court decision path: metadata, legal basis, grounded citations, related precedents, research packet, and audit events. Frame it honestly as a narrow second vertical proving reuse of the same workflow shell, not a full legal-search product.
+Switch the domain toggle to `Legal`. The first screen should now read like legal research software: a `Case Search` intake bar, the real `BGer 4A_123/2025` fixture row, and clearly labeled deterministic context rows. Open the real case.
+
+Lead with the `Regeste`. This is the legal equivalent of the tender hero numbers: it is the court-style topical summary a lawyer reads before drilling into metadata. Then show parties, legal basis, grounded citations, and related precedents.
+
+Use the four legal actions: `Find precedents`, `Check citations`, `Prepare research packet`, and `Copy citation`. Open `Citations`, `Evidence`, `Research packet`, `Trace`, and `Audit`. Frame it honestly as a narrow second vertical proving reuse of the same workflow shell, not live OpenCaseLaw retrieval or legal advice.
 
 Close with the boundary: the public demo and CI use `FakeProvider`, so reviewers can run everything without secrets. Gemini is available as an optional local Vertex AI smoke path through Application Default Credentials, documented in `docs/EVALS.md`.
 

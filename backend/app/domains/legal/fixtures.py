@@ -123,6 +123,19 @@ LEGAL_BGER_4A_123_2025_DECISION: dict[str, object] = {
         "source_available": False,
         "pdf_page_count": None,
     },
+    "display": {
+        "regeste": (
+            "Oeffentliche Beschaffung; gerichtliche Ueberpruefung der Bewertung "
+            "qualitativer Zuschlagskriterien. Die Vergabebehoerde verletzt weder "
+            "das Willkuerverbot noch den Anspruch auf rechtliches Gehoer, wenn sie "
+            "die Bewertungsmethode nachvollziehbar dokumentiert und den Parteien "
+            "die massgeblichen Gruende des Zuschlagsentscheids offenlegt."
+        ),
+        "formatted_citation": "BGer 4A_123/2025, Urteil vom 12.11.2025, E. 3.2",
+        "citation_confidence": "3/3 citations grounded",
+        "recommended_action": "Prepare research packet",
+        "research_status": "Ready for precedent review",
+    },
 }
 
 

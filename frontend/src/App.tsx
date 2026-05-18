@@ -3,14 +3,12 @@ import {
   IconBraces,
   IconCircleCheck,
   IconClipboardCheck,
-  IconDatabase,
   IconFileText,
   IconGauge,
   IconGitBranch,
   IconLayersIntersect,
   IconLayoutSidebar,
   IconListCheck,
-  IconLock,
   IconPlayerPlay,
   IconPlus,
   IconSearch,
@@ -127,6 +125,13 @@ type LegalDecision = {
   };
   evidence: EvidenceSnippet[];
   validation: ValidationMetadata;
+  display?: {
+    regeste: string;
+    formatted_citation: string;
+    citation_confidence: string;
+    recommended_action: string;
+    research_status: string;
+  } | null;
 };
 
 type AuditEvent = {
@@ -202,6 +207,8 @@ type DomainId = "procurement" | "legal";
 type ProcurementSurface = "queue" | "detail";
 type DetailTabId = "lots" | "evidence" | "bid_packet" | "trace" | "audit";
 type BidDecision = "place_bid" | "pass" | null;
+type LegalSurface = "search" | "detail";
+type LegalTabId = "citations" | "evidence" | "research_packet" | "trace" | "audit";
 
 type EvalRun = {
   id: string;
@@ -310,6 +317,42 @@ const procurementQueuePlaceholders = [
   },
 ];
 
+const legalSearchPlaceholders = [
+  {
+    id: "demo-bger-2c-698-2019",
+    caseId: "BGer 2C_698/2019",
+    court: "Swiss Federal Supreme Court",
+    decisionDate: "04 May 2020",
+    caseType: "procurement scoring",
+    legalBasis: "Art. 9 BV",
+    citationStatus: "demo context",
+    action: "Compare precedent",
+    note: "Deterministic placeholder, not live case-law retrieval.",
+  },
+  {
+    id: "demo-bvger-b-1185-2022",
+    caseId: "BVGer B-1185/2022",
+    court: "Federal Administrative Court",
+    decisionDate: "15 Sep 2022",
+    caseType: "award criteria",
+    legalBasis: "BoeB / IVoeB",
+    citationStatus: "demo context",
+    action: "Review relevance",
+    note: "Deterministic placeholder, not live case-law retrieval.",
+  },
+  {
+    id: "demo-bge-141-iii-28",
+    caseId: "BGE 141 III 28",
+    court: "Swiss Federal Supreme Court",
+    decisionDate: "20 Jan 2015",
+    caseType: "arbitrariness review",
+    legalBasis: "Art. 9 BV",
+    citationStatus: "demo context",
+    action: "Use standard",
+    note: "Deterministic placeholder, not live case-law retrieval.",
+  },
+];
+
 export function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [run, setRun] = useState<DemoRun | null>(null);
@@ -321,6 +364,9 @@ export function App() {
   const [procurementSurface, setProcurementSurface] = useState<ProcurementSurface>("queue");
   const [activeDetailTab, setActiveDetailTab] = useState<DetailTabId>("lots");
   const [bidDecision, setBidDecision] = useState<BidDecision>(null);
+  const [legalSurface, setLegalSurface] = useState<LegalSurface>("search");
+  const [activeLegalTab, setActiveLegalTab] = useState<LegalTabId>("citations");
+  const [copiedCitation, setCopiedCitation] = useState(false);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [creatingRun, setCreatingRun] = useState(false);
   const [uploadingRun, setUploadingRun] = useState(false);
@@ -410,6 +456,9 @@ export function App() {
       setActiveDomain(payload.domain);
       setActiveView("workbench");
       setProcurementSurface(payload.domain === "procurement" ? "detail" : "queue");
+      setLegalSurface(payload.domain === "legal" ? "detail" : "search");
+      setActiveLegalTab("citations");
+      setCopiedCitation(false);
       setApiError(null);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "API unavailable");
@@ -432,6 +481,9 @@ export function App() {
       setActiveDomain(payload.domain);
       setActiveView("workbench");
       setProcurementSurface(payload.domain === "procurement" ? "detail" : "queue");
+      setLegalSurface(payload.domain === "legal" ? "detail" : "search");
+      setActiveLegalTab("citations");
+      setCopiedCitation(false);
       setApiError(null);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "API unavailable");
@@ -455,7 +507,10 @@ export function App() {
       setSelectedRunId(payload.id);
       setActiveDomain(payload.domain);
       setActiveView("workbench");
-      setProcurementSurface(domain === "procurement" ? "queue" : "queue");
+      setProcurementSurface("queue");
+      setLegalSurface("search");
+      setActiveLegalTab("citations");
+      setCopiedCitation(false);
       setApiError(null);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "API unavailable");
@@ -484,6 +539,9 @@ export function App() {
       setActiveDomain(payload.domain);
       setActiveView("workbench");
       setProcurementSurface("detail");
+      setLegalSurface("search");
+      setActiveLegalTab("citations");
+      setCopiedCitation(false);
       setApiError(null);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "API unavailable");
@@ -556,6 +614,35 @@ export function App() {
     }
   }
 
+  async function copyLegalCitation() {
+    const citation =
+      legalDecision?.display?.formatted_citation ?? "BGer 4A_123/2025, Urteil vom 12.11.2025, E. 3.2";
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(citation);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      const textarea = document.createElement("textarea");
+      textarea.value = citation;
+      textarea.setAttribute("readonly", "true");
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+    setCopiedCitation(true);
+  }
+
   const healthLabel = useMemo(() => {
     if (apiError) return "API offline";
     if (!health) return "Checking API";
@@ -570,7 +657,6 @@ export function App() {
   const workflowSteps = run?.workflow_steps ?? fallbackWorkflowSteps;
   const lots = procurementNotice?.lots ?? [];
   const validation = run?.extracted_notice?.validation;
-  const firstEvidence = run?.evidence?.[0];
   const navItems = navConfig.map((item) => ({ ...item, active: item.id === activeView }));
   const deadlineLabel = procurementDisplay?.deadline_label ?? lots[0]?.submission_deadline_date ?? "not loaded";
   const estimatedValue = procurementDisplay?.estimated_value ?? "sample value";
@@ -596,6 +682,10 @@ export function App() {
   const evidenceLabel = isLegal ? "Evidence" : "Evidence";
   const handoffLabel = isLegal ? "Research packet" : "Bid packet";
   const handoffStatus = isLegal ? (run?.action_payload ? "generated" : "pending") : actionStatus;
+  const legalCitationCount = legalDecision?.citations.length ?? 3;
+  const legalCitationStatus =
+    legalDecision?.display?.citation_confidence ?? `${legalCitationCount} citations grounded`;
+  const legalHeaderTitle = legalSurface === "search" ? "Case Search" : "Case Research";
 
   return (
     <main className="min-h-screen bg-canvas px-3 py-4 text-ink sm:px-6 lg:px-8">
@@ -651,10 +741,10 @@ export function App() {
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-5">
                 <span className="border-b-2 border-ink pb-2 text-sm font-semibold">
-                  {isLegal ? "Legal workbench" : procurementSurface === "queue" ? "Tender Queue" : "Tender Review"}
+                  {isLegal ? legalHeaderTitle : procurementSurface === "queue" ? "Tender Queue" : "Tender Review"}
                 </span>
                 <span className="pb-2 text-sm text-muted">
-                  {isLegal ? "Swiss court decision research" : procurementSurface === "queue" ? "Procurement opportunities" : "Swissgrid multi-lot tender"}
+                  {isLegal ? "Swiss case-law research" : procurementSurface === "queue" ? "Procurement opportunities" : "Swissgrid multi-lot tender"}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
@@ -665,7 +755,10 @@ export function App() {
               {activeView === "workbench" ? (
                 <div className="grid flex-1 grid-cols-2 gap-4 md:grid-cols-5">
                   <TopMetric label={isLegal ? "Case" : "Estimated value"} value={isLegal ? shortCaseId(primaryDocumentId) : estimatedValue} />
-                  <TopMetric label={isLegal ? "Citations" : "Deadline"} value={isLegal ? `${primaryCount}` : deadlineLabel} suffix={isLegal ? primaryCountLabel : undefined} />
+                  <TopMetric
+                    label={isLegal ? "Citations grounded" : "Deadline"}
+                    value={isLegal ? `${legalCitationCount}/3` : deadlineLabel}
+                  />
                   <TopMetric label={isLegal ? "Data checks" : "Match score"} value={isLegal ? (validation?.schema_valid ? "passed" : "pending") : `${matchScore}%`} />
                   <TopMetric label={isLegal ? "Audit trail" : "Recommendation"} value={isLegal ? `${run?.audit_events?.length ?? 0}` : recommendation} />
                   <TopMetric label={handoffLabel} value={handoffStatus} />
@@ -727,15 +820,30 @@ export function App() {
 
           {activeView === "workbench" ? (
             isLegal ? (
-              <LegalWorkbench
-                evidence={firstEvidence}
-                legalDecision={legalDecision}
-                primaryCount={primaryCount}
-                primaryDocumentId={primaryDocumentId}
-                run={run}
-                validation={validation}
-                workflowSteps={workflowSteps}
-              />
+              legalSurface === "search" ? (
+                <LegalCaseSearch
+                  decision={legalDecision}
+                  onOpenCase={() => {
+                    setLegalSurface("detail");
+                    setActiveLegalTab("citations");
+                    setCopiedCitation(false);
+                  }}
+                  run={run}
+                />
+              ) : (
+                <LegalCaseReview
+                  activeTab={activeLegalTab}
+                  copiedCitation={copiedCitation}
+                  decision={legalDecision}
+                  evidence={run?.evidence ?? legalDecision?.evidence ?? []}
+                  onBackToSearch={() => setLegalSurface("search")}
+                  onCopyCitation={() => void copyLegalCitation()}
+                  onSelectTab={setActiveLegalTab}
+                  run={run}
+                  validation={validation}
+                  workflowSteps={workflowSteps}
+                />
+              )
             ) : procurementSurface === "queue" ? (
               <TenderQueue
                 display={procurementDisplay}
@@ -1068,82 +1176,262 @@ function TenderReview({
   );
 }
 
-function LegalWorkbench({
+function LegalCaseSearch({
+  decision,
+  onOpenCase,
+  run,
+}: {
+  decision: LegalDecision | null;
+  onOpenCase: () => void;
+  run: DemoRun | null;
+}) {
+  const display = decision?.display;
+  const realRow = {
+    id: run?.id ?? "sample-bger-4a-123-2025",
+    caseId: decision?.case_id ?? "BGer 4A_123/2025",
+    court: decision?.court ?? "Swiss Federal Supreme Court",
+    decisionDate: decision?.decision_date ? formatDate(decision.decision_date) : "12 Nov 2025",
+    caseType: decision?.case_type ?? "public procurement appeal",
+    legalBasis: decision?.legal_basis.slice(0, 2).join(", ") ?? "Art. 9 BV, Art. 53 IVoeB",
+    citationStatus: display?.citation_confidence ?? `${decision?.citations.length ?? 3}/3 citations grounded`,
+    action: display?.recommended_action ?? "Prepare research packet",
+    note: "Deterministic Swiss Federal Supreme Court fixture for the portfolio demo.",
+  };
+
+  return (
+    <div className="flex-1 bg-[#fbfbfc] p-4">
+      <Panel title="Case Search" icon={IconSearch} spacious>
+        <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-4">
+          <LegalSearchMetric label="Case" value={shortCaseId(realRow.caseId)} />
+          <LegalSearchMetric label="Court" value="BGer" helper={realRow.court} />
+          <LegalSearchMetric label="Citations" value={realRow.citationStatus} tone="success" />
+          <LegalSearchMetric label="Next action" value="Prepare packet" helper="Research packet" />
+        </div>
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h2 className="text-xl font-semibold">Swiss case-law intake</h2>
+            <p className="mt-1 text-sm text-muted">
+              Search by case ID, citation, legal basis, or procurement-law issue. Demo rows are deterministic.
+            </p>
+          </div>
+          <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-line bg-panel px-4 py-3 shadow-panel lg:w-[420px]">
+            <IconSearch size={18} stroke={iconStroke} className="shrink-0 text-muted" />
+            <input
+              aria-label="Search Swiss case law"
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+              defaultValue="public procurement scoring Art. 9 BV"
+              type="search"
+            />
+          </div>
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-line">
+          <div className="grid grid-cols-[130px_minmax(210px,1.1fr)_112px_minmax(120px,0.8fr)_120px_130px_130px] gap-3 bg-[#f8f9fb] px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted">
+            <span>Case ID</span>
+            <span>Court</span>
+            <span>Decision date</span>
+            <span>Case type</span>
+            <span>Legal basis</span>
+            <span>Citation status</span>
+            <span>Research action</span>
+          </div>
+          <button
+            className="grid w-full grid-cols-[130px_minmax(210px,1.1fr)_112px_minmax(120px,0.8fr)_120px_130px_130px] gap-3 border-t border-line bg-panel px-4 py-4 text-left text-[13px] leading-5 transition hover:bg-[#fff7fb]"
+            onClick={onOpenCase}
+            type="button"
+          >
+            <span className="font-semibold">{realRow.caseId}</span>
+            <span>
+              <span className="block font-medium">{realRow.court}</span>
+              <span className="mt-1 block text-xs text-muted">{realRow.note}</span>
+            </span>
+            <span>{realRow.decisionDate}</span>
+            <span className="text-muted">{realRow.caseType}</span>
+            <span className="text-muted">{realRow.legalBasis}</span>
+            <span className="font-semibold text-success">{realRow.citationStatus}</span>
+            <span className="font-semibold text-accent">{realRow.action}</span>
+          </button>
+          {legalSearchPlaceholders.map((row) => (
+            <div
+              key={row.id}
+              className="grid grid-cols-[130px_minmax(210px,1.1fr)_112px_minmax(120px,0.8fr)_120px_130px_130px] gap-3 border-t border-line bg-panel px-4 py-4 text-[13px] leading-5 text-muted"
+            >
+              <span className="font-medium text-ink">{row.caseId}</span>
+              <span>
+                <span className="block text-ink">{row.court}</span>
+                <span className="mt-1 block text-xs">{row.note}</span>
+              </span>
+              <span>{row.decisionDate}</span>
+              <span>{row.caseType}</span>
+              <span>{row.legalBasis}</span>
+              <span>{row.citationStatus}</span>
+              <span>{row.action}</span>
+            </div>
+          ))}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function LegalCaseReview({
+  activeTab,
+  copiedCitation,
+  decision,
   evidence,
-  legalDecision,
-  primaryCount,
-  primaryDocumentId,
+  onBackToSearch,
+  onCopyCitation,
+  onSelectTab,
   run,
   validation,
   workflowSteps,
 }: {
-  evidence: EvidenceSnippet | undefined;
-  legalDecision: LegalDecision | null;
-  primaryCount: number;
-  primaryDocumentId: string;
+  activeTab: LegalTabId;
+  copiedCitation: boolean;
+  decision: LegalDecision | null;
+  evidence: EvidenceSnippet[];
+  onBackToSearch: () => void;
+  onCopyCitation: () => void;
+  onSelectTab: (tab: LegalTabId) => void;
   run: DemoRun | null;
   validation: ValidationMetadata | undefined;
   workflowSteps: WorkflowStep[];
 }) {
+  const display = decision?.display;
+  const citations = decision?.citations ?? [];
+  const precedents = decision?.related_precedents ?? [];
+  const legalBasis = decision?.legal_basis ?? [];
+  const tabs: { id: LegalTabId; label: string; value: string }[] = [
+    { id: "citations", label: "Citations", value: `${citations.length}` },
+    { id: "evidence", label: "Evidence", value: `${evidence.length}` },
+    { id: "research_packet", label: "Research packet", value: run?.action_payload ? "generated" : "ready" },
+    { id: "trace", label: "Trace", value: `${workflowSteps.filter((step) => step.state === "complete").length}/${workflowSteps.length}` },
+    { id: "audit", label: "Audit", value: `${run?.audit_events.length ?? 0}` },
+  ];
+
   return (
-    <div className="grid flex-1 grid-cols-1 gap-4 bg-[#fbfbfc] p-4 lg:grid-cols-[300px_1fr] 2xl:grid-cols-[300px_1fr_340px]">
-      <Panel title="Court decision" icon={IconFileText}>
-        <div className="rounded-2xl border border-line bg-[#fafbfc] p-4">
-          <p className="text-sm font-semibold leading-5">{run?.document_title ?? "Loading legal run"}</p>
-          <p className="mt-3 text-sm leading-6 text-muted">{legalDecision?.court ?? "Swiss Federal Supreme Court"}</p>
-        </div>
-        <dl className="mt-4 space-y-3 text-sm">
-          <Meta label="Case" value={primaryDocumentId} />
-          <Meta label="Court" value={legalDecision?.chamber ?? "I. civil law division"} />
-          <Meta label="Decision date" value={legalDecision?.decision_date ?? "2025-11-12"} />
-          <Meta label="Source" value={run?.document?.source_available ? "source PDF" : "legal fixture"} />
-          <Meta label="Citations" value={`${primaryCount}`} />
-        </dl>
-      </Panel>
-      <Panel title="Legal workflow" icon={IconGitBranch} spacious>
-        <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Current legal run</p>
-            <h3 className="mt-1 text-xl font-semibold">Decision-to-research progress</h3>
+    <div className="grid flex-1 grid-cols-1 gap-4 bg-[#fbfbfc] p-4 xl:grid-cols-[1fr_340px]">
+      <div className="space-y-4">
+        <Panel title="Active case" icon={IconFileText} spacious>
+          <button
+            className="mb-3 text-sm font-medium text-muted underline-offset-4 hover:text-ink hover:underline"
+            onClick={onBackToSearch}
+            type="button"
+          >
+            Back to Case Search
+          </button>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+            <HeroNumber label="Case" value={shortCaseId(decision?.case_id ?? "BGer 4A_123/2025")} />
+            <HeroNumber label="Court" value="BGer" helper={decision?.court ?? "Swiss Federal Supreme Court"} />
+            <HeroNumber label="Decision date" value={decision?.decision_date ? formatDate(decision.decision_date) : "12 Nov 2025"} />
+            <HeroNumber label="Citation status" value={display?.citation_confidence ?? `${citations.length} citations grounded`} tone="success" />
           </div>
-          <div className="text-sm text-muted">
-            {workflowSteps.filter((step) => step.state === "complete").length}/{workflowSteps.length} complete
+          <div className="mt-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
+            <Metric label="Outcome" value={decision?.outcome ?? "not loaded"} />
+            <Metric label="Case type" value={decision?.case_type ?? "public procurement appeal"} />
+            <Metric label="Research status" value={display?.research_status ?? "Ready for precedent review"} />
           </div>
-        </div>
-        <WorkflowTimeline steps={workflowSteps} />
-        <div className="mt-5 rounded-2xl border border-line bg-[#fbfcfe] p-4">
-          <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-            <IconPlayerPlay size={16} stroke={iconStroke} />
-            Current stage: {formatWorkflowStage(run?.current_step)}
+          <div className="mt-5 rounded-[18px] border border-[#d7ecff] bg-[#f4f9ff] p-5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Regeste</p>
+            <p className="mt-3 text-lg font-medium leading-8 text-ink">
+              {display?.regeste ?? decision?.summary ?? "Regeste loading from the legal fixture."}
+            </p>
           </div>
-          <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
-            <Metric label="Data checks" value={validation?.schema_valid ? "passed" : "pending"} />
-            <Metric label="Case type" value={legalDecision?.case_type ?? "public procurement appeal"} />
-            <Metric label="Outcome" value={legalDecision?.outcome ?? "not loaded"} />
-          </div>
-        </div>
-        {evidence ? (
-          <div className="mt-5 rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
-            <div className="mb-2 flex items-center gap-2 font-semibold">
-              <IconSearch size={16} stroke={iconStroke} />
-              {evidence.label}
+        </Panel>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[0.9fr_1.1fr]">
+          <Panel title="Parties and legal basis" icon={IconBraces}>
+            <div className="space-y-3">
+              {(decision?.parties ?? []).map((party) => (
+                <div key={`${party.role}-${party.name}`} className="rounded-2xl border border-line bg-[#fbfcfe] p-3 text-sm">
+                  <p className="font-semibold">{party.role}</p>
+                  <p className="mt-1 text-muted">{party.name}</p>
+                </div>
+              ))}
+              <div className="flex flex-wrap gap-2 pt-1">
+                {legalBasis.map((basis) => (
+                  <span key={basis} className="rounded-full bg-[#fff0f7] px-2.5 py-1 text-xs font-semibold text-accent">
+                    {basis}
+                  </span>
+                ))}
+              </div>
             </div>
-            <p className="leading-6 text-muted">{evidence.text}</p>
+          </Panel>
+          <Panel title="Related precedents" icon={IconLayersIntersect}>
+            <div className="space-y-3">
+              {precedents.map((precedent) => (
+                <div key={precedent.case_id} className="rounded-2xl border border-line bg-[#fbfcfe] p-3 text-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-semibold">{precedent.case_id}</p>
+                      <p className="mt-1 text-xs text-muted">
+                        {precedent.court} - {formatDate(precedent.decision_date)}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-[#eefbf5] px-2.5 py-1 text-xs font-semibold text-success">
+                      {Math.round(precedent.relevance_score * 100)}%
+                    </span>
+                  </div>
+                  <p className="mt-3 font-medium text-ink">{precedent.citation}</p>
+                  <p className="mt-1 leading-5 text-muted">{precedent.reason}</p>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        </div>
+
+        <Panel title="Research details" icon={IconListCheck} spacious>
+          <div className="mb-4 flex flex-wrap gap-2">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                className={`rounded-xl border px-3 py-2 text-sm font-medium ${
+                  activeTab === tab.id
+                    ? "border-ink bg-ink text-white"
+                    : "border-line bg-panel text-muted hover:text-ink"
+                }`}
+                onClick={() => onSelectTab(tab.id)}
+                type="button"
+              >
+                {tab.label} <span className="ml-1 opacity-80">{tab.value}</span>
+              </button>
+            ))}
           </div>
-        ) : null}
-      </Panel>
-      <div className="lg:col-span-2 2xl:col-span-1">
-        <Panel title="Research packet" icon={IconShieldCheck}>
-          <div className="space-y-3">
-            <ReviewItem icon={IconCircleCheck} label="Data checks" tone={validation?.schema_valid ? "success" : "neutral"} value={validation?.schema_valid ? "passed" : "pending"} />
-            <ReviewItem icon={IconBraces} label="Legal metadata" tone="success" value="ready" />
-            <ReviewItem icon={IconLayersIntersect} label="Citations grounded" tone="success" value={`${legalDecision?.citations.length ?? 3} citations`} />
-            <ReviewItem icon={IconDatabase} label="Run record" tone="neutral" value={run ? "saved" : "pending"} />
-            <ReviewItem icon={IconLock} label="Research packet" tone={run?.action_payload ? "success" : "warning"} value={run?.action_payload ? "generated" : "pending"} />
-          </div>
-          <LegalResearchCard decision={legalDecision} />
+          <LegalDetailTabPanel
+            activeTab={activeTab}
+            decision={decision}
+            evidence={evidence}
+            run={run}
+            validation={validation}
+            workflowSteps={workflowSteps}
+          />
         </Panel>
       </div>
+
+      <Panel title="Research actions" icon={IconShieldCheck}>
+        <div className="rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
+          <p className="font-semibold text-ink">{display?.recommended_action ?? "Prepare research packet"}</p>
+          <p className="mt-2 leading-6 text-muted">
+            Use the deterministic fixture to inspect grounded citations, precedent fit, and a packet-ready summary.
+          </p>
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-2">
+          <ActionButton disabled={false} icon={IconSearch} label="Find precedents" onClick={() => onSelectTab("research_packet")} />
+          <ActionButton disabled={false} icon={IconCircleCheck} label="Check citations" onClick={() => onSelectTab("citations")} />
+          <ActionButton disabled={false} icon={IconShieldCheck} label="Prepare research packet" onClick={() => onSelectTab("research_packet")} />
+          <ActionButton
+            disabled={false}
+            icon={IconClipboardCheck}
+            label={copiedCitation ? "Citation copied" : "Copy citation"}
+            onClick={onCopyCitation}
+          />
+        </div>
+        <div className="mt-4 rounded-2xl border border-[#d7ecff] bg-[#f4f9ff] p-3 text-sm">
+          <p className="font-semibold text-ink">Citation format</p>
+          <p className="mt-2 leading-6 text-muted">
+            {display?.formatted_citation ?? "BGer 4A_123/2025, Urteil vom 12.11.2025, E. 3.2"}
+          </p>
+        </div>
+      </Panel>
     </div>
   );
 }
@@ -1166,6 +1454,28 @@ function HeroNumber({
       <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
       <p className={`mt-2 text-3xl font-semibold leading-none ${toneClass}`}>{value}</p>
       {helper ? <p className="mt-2 text-xs text-muted">{helper}</p> : null}
+    </div>
+  );
+}
+
+function LegalSearchMetric({
+  helper,
+  label,
+  tone = "neutral",
+  value,
+}: {
+  helper?: string;
+  label: string;
+  tone?: "neutral" | "success";
+  value: string;
+}) {
+  const toneClass = tone === "success" ? "text-success" : "text-ink";
+
+  return (
+    <div className="rounded-2xl border border-line bg-[#fbfcfe] p-4">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{label}</p>
+      <p className={`mt-2 text-2xl font-semibold leading-tight ${toneClass}`}>{value}</p>
+      {helper ? <p className="mt-1 text-xs leading-5 text-muted">{helper}</p> : null}
     </div>
   );
 }
@@ -1305,6 +1615,131 @@ function DetailTabPanel({
         <div key={event.id} className="rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
           <div className="flex items-center justify-between gap-3">
             <span className="font-semibold">{index + 1}. {event.event_type}</span>
+            <span className="text-xs text-muted">{event.actor}</span>
+          </div>
+          <p className="mt-2 leading-6 text-muted">{event.message}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function LegalDetailTabPanel({
+  activeTab,
+  decision,
+  evidence,
+  run,
+  validation,
+  workflowSteps,
+}: {
+  activeTab: LegalTabId;
+  decision: LegalDecision | null;
+  evidence: EvidenceSnippet[];
+  run: DemoRun | null;
+  validation: ValidationMetadata | undefined;
+  workflowSteps: WorkflowStep[];
+}) {
+  if (activeTab === "citations") {
+    return (
+      <div className="overflow-hidden rounded-2xl border border-line">
+        <div className="grid grid-cols-[1.3fr_120px_110px_120px] gap-3 bg-[#f8f9fb] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">
+          <span>Citation</span>
+          <span>Type</span>
+          <span>Status</span>
+          <span>Evidence</span>
+        </div>
+        <div className="divide-y divide-line">
+          {(decision?.citations ?? []).map((citation) => (
+            <div
+              key={citation.id}
+              className="grid grid-cols-[1.3fr_120px_110px_120px] gap-3 bg-panel px-4 py-4 text-sm"
+            >
+              <span className="font-semibold">{citation.citation}</span>
+              <span className="text-muted">{citation.kind}</span>
+              <span className={citation.grounded ? "font-semibold text-success" : "font-semibold text-warning"}>
+                {citation.grounded ? "grounded" : "review"}
+              </span>
+              <span className="text-muted">{citation.evidence_id}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (activeTab === "evidence") {
+    return (
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        {evidence.map((snippet) => (
+          <div key={snippet.id} className="rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <p className="font-semibold">{snippet.label}</p>
+              <span className="text-xs text-muted">{snippet.page ? `p. ${snippet.page}` : "fixture"}</span>
+            </div>
+            <p className="leading-6 text-muted">{snippet.text}</p>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (activeTab === "research_packet") {
+    const packet = decision?.research_packet;
+    return (
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_1fr]">
+        <div className="rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
+          <p className="font-semibold text-ink">Grounded summary</p>
+          <p className="mt-2 leading-6 text-muted">
+            {packet?.grounded_summary ?? "Grounded legal summary loading."}
+          </p>
+          <p className="mt-4 font-semibold text-ink">Citation check</p>
+          <p className="mt-2 leading-6 text-muted">
+            {packet?.citation_check_status ?? "Citation check pending."}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
+          <p className="font-semibold text-ink">Key questions</p>
+          <ul className="mt-2 space-y-2 text-muted">
+            {(packet?.key_questions ?? []).map((question) => (
+              <li key={question}>- {question}</li>
+            ))}
+          </ul>
+          <p className="mt-4 font-semibold text-ink">Recommended next step</p>
+          <p className="mt-2 leading-6 text-muted">
+            {packet?.recommended_next_step ?? "Compare related precedents before advising on strategy."}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeTab === "trace") {
+    return (
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_300px]">
+        <WorkflowTimeline steps={workflowSteps} />
+        <div className="rounded-2xl border border-line bg-[#fbfcfe] p-4">
+          <p className="mb-3 flex items-center gap-2 text-sm font-semibold">
+            <IconPlayerPlay size={16} stroke={iconStroke} />
+            Current stage: {formatWorkflowStage(run?.current_step)}
+          </p>
+          <div className="space-y-3 text-sm">
+            <Metric label="Schema" value={validation?.schema_valid ? "valid" : "pending"} />
+            <Metric label="Parser" value={validation?.parser ?? "fixture+citation-check"} />
+            <Metric label="Provider" value={validation?.provider ?? "fake"} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {(run?.audit_events ?? []).map((event, index) => (
+        <div key={event.id} className="rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-semibold">
+              {index + 1}. {event.event_type}
+            </span>
             <span className="text-xs text-muted">{event.actor}</span>
           </div>
           <p className="mt-2 leading-6 text-muted">{event.message}</p>
@@ -1518,58 +1953,6 @@ function EvalsView({
   );
 }
 
-function LegalResearchCard({ decision }: { decision: LegalDecision | null }) {
-  const packet = decision?.research_packet;
-  const precedents = decision?.related_precedents ?? [];
-  const legalBasis = decision?.legal_basis ?? [];
-
-  return (
-    <div className="mt-4 space-y-4 text-sm">
-      <div className="rounded-2xl border border-line bg-[#fbfcfe] p-3">
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <p className="font-semibold text-ink">Research packet</p>
-          <span className="rounded-full bg-[#eefbf5] px-2.5 py-1 text-xs font-semibold text-success">
-            generated
-          </span>
-        </div>
-        <p className="leading-6 text-muted">
-          {packet?.grounded_summary ?? "Grounded legal summary loading."}
-        </p>
-      </div>
-      <div className="rounded-2xl border border-line bg-[#fbfcfe] p-3">
-        <p className="mb-2 font-semibold text-ink">Legal basis</p>
-        <div className="flex flex-wrap gap-2">
-          {legalBasis.map((basis) => (
-            <span key={basis} className="rounded-full bg-[#fff0f7] px-2.5 py-1 text-xs font-semibold text-accent">
-              {basis}
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className="rounded-2xl border border-line bg-[#fbfcfe] p-3">
-        <p className="mb-3 font-semibold text-ink">Related precedents</p>
-        <div className="space-y-3">
-          {precedents.map((precedent) => (
-            <div key={precedent.case_id} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
-              <div className="flex items-center justify-between gap-3">
-                <span className="font-medium">{precedent.case_id}</span>
-                <span className="text-xs text-muted">{Math.round(precedent.relevance_score * 100)}%</span>
-              </div>
-              <p className="mt-1 leading-5 text-muted">{precedent.reason}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="rounded-2xl border border-[#d7ecff] bg-[#f4f9ff] p-3">
-        <p className="font-semibold text-ink">Next step</p>
-        <p className="mt-1 leading-5 text-muted">
-          {packet?.recommended_next_step ?? "Compare related precedents before advising on strategy."}
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function TopMetric({ label, value, suffix }: { label: string; value: string; suffix?: string }) {
   return (
     <div className="min-w-0">
@@ -1599,11 +1982,6 @@ function formatAdapter(adapter: string | undefined) {
   if (!adapter) return "ERP";
   if (adapter === "mock_erp") return "sample ERP";
   return adapter.replaceAll("_", " ").replace(/\berp\b/i, "ERP");
-}
-
-function formatTenderType(procedureType: string | undefined) {
-  if (!procedureType) return "open tender";
-  return procedureType === "open" ? "open tender" : procedureType.replaceAll("_", " ");
 }
 
 function formatWorkflowStage(step: string | undefined) {
@@ -1665,10 +2043,6 @@ function WorkflowTimeline({ steps }: { steps: WorkflowStep[] }) {
   );
 }
 
-function formatNullable(value: number | null | undefined) {
-  return value == null ? "not loaded" : `${value}`;
-}
-
 function pickTitle(title: Record<string, string>) {
   return title.FRA ?? title.DEU ?? Object.values(title)[0] ?? "Untitled position";
 }
@@ -1682,10 +2056,6 @@ function formatDate(value: string) {
 
 function shortRunId(runId: string) {
   return runId.slice(0, 8);
-}
-
-function shortPublication(publicationNumber: string) {
-  return publicationNumber.replace("-2026", "");
 }
 
 function StatusPill({ error, label }: { error: boolean; label: string }) {
@@ -1722,15 +2092,6 @@ function Panel({
       </div>
       {children}
     </section>
-  );
-}
-
-function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="text-muted">{label}</dt>
-      <dd className="rounded-lg bg-[#f6f8fb] px-2 py-1 text-right font-medium">{value}</dd>
-    </div>
   );
 }
 
@@ -1789,30 +2150,6 @@ function Metric({ label, value }: { label: string; value: string }) {
     <div className="rounded-2xl border border-line bg-panel p-3">
       <p className="text-xs text-muted">{label}</p>
       <p className="mt-1 text-sm font-semibold">{value}</p>
-    </div>
-  );
-}
-
-function ReviewItem({
-  icon: Icon,
-  label,
-  value,
-  tone,
-}: {
-  icon: TablerIcon;
-  label: string;
-  value: string;
-  tone: "success" | "warning" | "neutral";
-}) {
-  const color = tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-muted";
-
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-[#fbfcfe] p-3 text-sm">
-      <div className="flex items-center gap-2">
-        <Icon className={color} size={16} stroke={iconStroke} />
-        <span className="font-medium">{label}</span>
-      </div>
-      <span className="text-right text-muted">{value}</span>
     </div>
   );
 }
