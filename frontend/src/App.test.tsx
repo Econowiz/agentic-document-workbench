@@ -82,6 +82,26 @@ const sampleRun = {
       source_available: true,
       pdf_page_count: 9,
     },
+    display: {
+      estimated_value: "CHF 4.8M",
+      deadline_label: "24 Apr 2026",
+      deadline_urgency: "Review window closed in sample data",
+      category_label: "High-voltage line works",
+      match_score: 86,
+      recommended_action: "Place bid",
+      review_status: "Positions need review",
+      review_reasons: [
+        "Three lots match grid-line construction and maintenance capability.",
+        "Submission deadline wording needs operator confirmation before handoff.",
+        "Restricted SIMAP documents must be checked before a bid packet is sent.",
+      ],
+      queue_note: "Deterministic TED fixture row for the portfolio demo.",
+      lot_reviews: [
+        { lot_id: "LOT-0001", review_state: "Needs review", evidence_count: 1, document_access_label: "Restricted SIMAP" },
+        { lot_id: "LOT-0002", review_state: "Ready", evidence_count: 1, document_access_label: "Restricted SIMAP" },
+        { lot_id: "LOT-0003", review_state: "Ready", evidence_count: 1, document_access_label: "Restricted SIMAP" },
+      ],
+    },
   },
   evidence: [
     {
@@ -684,11 +704,19 @@ describe("App", () => {
     expect(screen.getByText("Agentic Workbench")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Procurement/i })).toBeInTheDocument();
     expect(await screen.findByText("API online")).toBeInTheDocument();
-    expect(await screen.findByText("143002-2026")).toBeInTheDocument();
+    expect((await screen.findAllByText("Tender Queue")).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByText("Active tender review queue")).toBeInTheDocument();
     expect(await screen.findByText("Swissgrid AG - Engineering & Construction")).toBeInTheDocument();
-    expect(await screen.findByText("Run record")).toBeInTheDocument();
-    expect((await screen.findAllByText("3 lots")).length).toBeGreaterThanOrEqual(2);
-    expect(await screen.findByText("5 events")).toBeInTheDocument();
+    expect((await screen.findAllByText("CHF 4.8M")).length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText("86%")).length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText("Place bid")).length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Open Swissgrid tender" }));
+
+    expect(await screen.findByText("Active tender")).toBeInTheDocument();
+    expect(await screen.findByText("Lots and positions")).toBeInTheDocument();
+    expect(await screen.findByText("Review positions")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Pass" })).toBeInTheDocument();
   });
 
   it("renders persisted runs and audit navigation", async () => {
@@ -718,7 +746,7 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "New sample tender" }));
 
-    expect(await screen.findByText("Run record")).toBeInTheDocument();
+    expect(await screen.findByText("Active tender")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Runs" }));
 
@@ -761,7 +789,7 @@ describe("App", () => {
     });
     fireEvent.change(uploadInput, { target: { files: [file] } });
 
-    expect(await screen.findByText("Run record")).toBeInTheDocument();
+    expect(await screen.findByText("Active tender")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Runs" }));
 
@@ -774,13 +802,12 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByText("API online")).toBeInTheDocument();
-    expect(await screen.findByText("needs review")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open Swissgrid tender" }));
+    expect(await screen.findByText("Positions need review")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Confirm deadline" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review positions" }));
 
-    expect(await screen.findByText("Deadline confirmed")).toBeInTheDocument();
-    expect(await screen.findByText("23:00:00 Europe/Zurich confirmed")).toBeInTheDocument();
-    expect(await screen.findByText("Current stage: ERP handoff")).toBeInTheDocument();
+    expect(await screen.findByText("Positions reviewed")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Audit" }));
 
@@ -793,18 +820,21 @@ describe("App", () => {
 
     expect(await screen.findByText("API online")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Confirm deadline" }));
-    expect(await screen.findByText("Deadline confirmed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open Swissgrid tender" }));
+    fireEvent.click(screen.getByRole("button", { name: "Place bid" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review positions" }));
+    expect(await screen.findByText("Positions reviewed")).toBeInTheDocument();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Prepare ERP payload" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Prepare bid packet" }));
     expect((await screen.findAllByText("payload ready")).length).toBeGreaterThanOrEqual(1);
-    expect(await screen.findByText(/Key aaaaaaaaaaaa/)).toBeInTheDocument();
+    expect(await screen.findByText(/Idempotency aaaaaaaaaaaa/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Approve handoff" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit for approval" }));
     expect((await screen.findAllByText("approved")).length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Send to ERP" }));
     expect((await screen.findAllByText("sent")).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole("button", { name: /Trace/ }));
     expect(await screen.findByText("Current stage: sent to ERP")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Audit" }));

@@ -15,7 +15,7 @@ The system is designed for two verticals on one engine:
 
 ## Status
 
-Vertical 1 is a reviewer-ready procurement MVP. The default demo is no-key and deterministic: create or upload a TED run, inspect the three-lot Swissgrid notice, apply a human deadline correction, pass a deterministic security scan, prepare/approve/execute an idempotent mock ERP action, inspect the audit trail, and view evals over three TED samples.
+Vertical 1 is a reviewer-ready procurement MVP. The default demo is no-key and deterministic: start from a tender queue, open the three-lot Swissgrid notice, review positions, choose `Place bid` or `Pass`, prepare a bid packet, submit it for approval, send the idempotent mock ERP handoff, inspect the audit trail, and view evals over three TED samples.
 
 Vertical 2 is a narrower legal intelligence proof: switch the workbench to Legal, load an OpenCaseLaw-style Swiss Federal Supreme Court decision, inspect metadata, grounded citations, related precedents, a generated research packet, and legal audit events on the same run/audit shell.
 

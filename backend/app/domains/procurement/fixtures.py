@@ -118,9 +118,43 @@ TED_143002_NOTICE: dict[str, object] = {
         "source_available": False,
         "pdf_page_count": None,
     },
+    "display": {
+        "estimated_value": "CHF 4.8M",
+        "deadline_label": "24 Apr 2026",
+        "deadline_urgency": "Review window closed in sample data",
+        "category_label": "High-voltage line works",
+        "match_score": 86,
+        "recommended_action": "Place bid",
+        "review_status": "Positions need review",
+        "review_reasons": [
+            "Three lots match grid-line construction and maintenance capability.",
+            "Submission deadline wording needs operator confirmation before handoff.",
+            "Restricted SIMAP documents must be checked before a bid packet is sent.",
+        ],
+        "queue_note": "Deterministic TED fixture row for the portfolio demo.",
+        "lot_reviews": [
+            {
+                "lot_id": "LOT-0001",
+                "review_state": "Needs review",
+                "evidence_count": 1,
+                "document_access_label": "Restricted SIMAP",
+            },
+            {
+                "lot_id": "LOT-0002",
+                "review_state": "Ready",
+                "evidence_count": 1,
+                "document_access_label": "Restricted SIMAP",
+            },
+            {
+                "lot_id": "LOT-0003",
+                "review_state": "Ready",
+                "evidence_count": 1,
+                "document_access_label": "Restricted SIMAP",
+            },
+        ],
+    },
 }
 
 
 def build_ted_143002_notice_payload() -> dict[str, object]:
     return deepcopy(TED_143002_NOTICE)
-

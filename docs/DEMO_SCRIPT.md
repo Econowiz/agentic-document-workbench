@@ -4,13 +4,15 @@
 
 Start with the thesis: this is not a chat-with-PDF demo. It is an operator console for turning messy business documents into validated, reviewable, auditable workflow outputs.
 
-Open the local UI and click `New demo run`. The run loads TED `143002-2026`, a three-lot Swissgrid call-for-tender. Point out the document panel, workflow graph, extracted schema status, evidence snippets, and the disabled action gate.
+Open the local UI on `Tender Queue`. The first screen should read like procurement review software: authority, tender title, deadline, estimated value, category, match score, review status, and recommendation. Open the Swissgrid tender, TED `143002-2026`.
 
-Apply the deadline correction. This is the human-in-the-loop moment: the system has extracted the notice, but the operator confirms the risky deadline before any downstream action is allowed.
+Point out the hero numbers: estimated value, deadline, match score, and recommendation. Then show the lots/positions table. The trace exists, but it lives in the `Trace` tab because the product surface is for a procurement operator first.
 
-Prepare, approve, and execute the mock ERP payload. The action path proves the production concerns that extraction demos usually skip: deterministic security scan, explicit tool authorization, human approval, and idempotent execution.
+Choose `Place bid`, then `Review positions`. This is the human-in-the-loop moment: the system has extracted the notice, but the operator reviews the risky positions before any downstream handoff is allowed.
 
-Open `Audit`. Show that the run records creation, parsing, extraction, validation, review correction, security scan, action preparation, approval, authorization, and execution events.
+Prepare the bid packet, submit it for approval, and send it to the mock ERP. The action path proves the production concerns that extraction demos usually skip: deterministic security scan, explicit tool authorization, human approval, and idempotent execution.
+
+Open `Evidence`, `Bid packet`, `Trace`, and `Audit`. Show that the run records creation, parsing, extraction, validation, review correction, security scan, action preparation, approval, authorization, and execution events.
 
 Open `Evals`. Show the three TED samples, the XML-derived baseline, and the no-key provider comparison. The claim is measured: the current eval gate passes on three curated notices, and broader accuracy is not claimed.
 

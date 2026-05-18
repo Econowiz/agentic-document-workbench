@@ -92,6 +92,30 @@ class ValidationMetadata(BaseModel):
     pdf_page_count: int | None
 
 
+class LotDisplay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lot_id: str
+    review_state: str
+    evidence_count: int = Field(ge=0)
+    document_access_label: str
+
+
+class ProcurementDisplay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    estimated_value: str
+    deadline_label: str
+    deadline_urgency: str
+    category_label: str
+    match_score: int = Field(ge=0, le=100)
+    recommended_action: str
+    review_status: str
+    review_reasons: list[str] = Field(min_length=1)
+    queue_note: str
+    lot_reviews: list[LotDisplay]
+
+
 class ProcurementNotice(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -102,4 +126,4 @@ class ProcurementNotice(BaseModel):
     lots: list[Lot] = Field(min_length=1)
     evidence: list[EvidenceSnippet]
     validation: ValidationMetadata
-
+    display: ProcurementDisplay | None = None

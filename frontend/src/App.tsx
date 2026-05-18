@@ -63,6 +63,26 @@ type EvidenceSnippet = {
   text: string;
 };
 
+type LotDisplay = {
+  lot_id: string;
+  review_state: string;
+  evidence_count: number;
+  document_access_label: string;
+};
+
+type ProcurementDisplay = {
+  estimated_value: string;
+  deadline_label: string;
+  deadline_urgency: string;
+  category_label: string;
+  match_score: number;
+  recommended_action: string;
+  review_status: string;
+  review_reasons: string[];
+  queue_note: string;
+  lot_reviews: LotDisplay[];
+};
+
 type ProcurementNotice = {
   buyer: { name: string; city: string; is_utility: boolean };
   project: {
@@ -73,6 +93,7 @@ type ProcurementNotice = {
   };
   lots: Lot[];
   validation: ValidationMetadata;
+  display?: ProcurementDisplay | null;
 };
 
 type LegalDecision = {
@@ -178,6 +199,9 @@ type RunSummary = {
 
 type ViewId = "workbench" | "runs" | "evals" | "audit";
 type DomainId = "procurement" | "legal";
+type ProcurementSurface = "queue" | "detail";
+type DetailTabId = "lots" | "evidence" | "bid_packet" | "trace" | "audit";
+type BidDecision = "place_bid" | "pass" | null;
 
 type EvalRun = {
   id: string;
@@ -244,7 +268,46 @@ const fallbackWorkflowSteps: WorkflowStep[] = [
   { id: "validated", label: "Data checked", state: "pending" },
   { id: "review", label: "Reviewer check", state: "pending" },
   { id: "security_scan", label: "Safety check", state: "pending" },
-  { id: "action", label: "ERP handoff", state: "pending" },
+  { id: "action", label: "Bid packet", state: "pending" },
+];
+
+const procurementQueuePlaceholders = [
+  {
+    id: "demo-sbb-substation",
+    authority: "SBB Infrastructure",
+    title: "Substation maintenance services for western corridor",
+    deadline: "Demo row",
+    estimatedValue: "CHF 3.2M",
+    category: "Electrical works",
+    matchScore: 81,
+    reviewStatus: "Screen later",
+    recommendation: "Watch",
+    note: "Deterministic placeholder, not extracted from a TED sample.",
+  },
+  {
+    id: "demo-zurich-cable",
+    authority: "City of Zurich Civil Engineering",
+    title: "Cable trench renewal framework agreement",
+    deadline: "Demo row",
+    estimatedValue: "CHF 1.6M",
+    category: "Civil works",
+    matchScore: 74,
+    reviewStatus: "Low urgency",
+    recommendation: "Pass",
+    note: "Deterministic placeholder, not extracted from a TED sample.",
+  },
+  {
+    id: "demo-bkw-lines",
+    authority: "BKW Energie AG",
+    title: "Overhead line inspection and replacement support",
+    deadline: "Demo row",
+    estimatedValue: "CHF 2.4M",
+    category: "Grid services",
+    matchScore: 79,
+    reviewStatus: "Needs documents",
+    recommendation: "Review",
+    note: "Deterministic placeholder, not extracted from a TED sample.",
+  },
 ];
 
 export function App() {
@@ -255,6 +318,9 @@ export function App() {
   const [evalComparison, setEvalComparison] = useState<EvalComparisonRun | null>(null);
   const [activeView, setActiveView] = useState<ViewId>("workbench");
   const [activeDomain, setActiveDomain] = useState<DomainId>("procurement");
+  const [procurementSurface, setProcurementSurface] = useState<ProcurementSurface>("queue");
+  const [activeDetailTab, setActiveDetailTab] = useState<DetailTabId>("lots");
+  const [bidDecision, setBidDecision] = useState<BidDecision>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [creatingRun, setCreatingRun] = useState(false);
   const [uploadingRun, setUploadingRun] = useState(false);
@@ -343,6 +409,7 @@ export function App() {
       setSelectedRunId(payload.id);
       setActiveDomain(payload.domain);
       setActiveView("workbench");
+      setProcurementSurface(payload.domain === "procurement" ? "detail" : "queue");
       setApiError(null);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "API unavailable");
@@ -364,6 +431,7 @@ export function App() {
       setSelectedRunId(payload.id);
       setActiveDomain(payload.domain);
       setActiveView("workbench");
+      setProcurementSurface(payload.domain === "procurement" ? "detail" : "queue");
       setApiError(null);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "API unavailable");
@@ -387,6 +455,7 @@ export function App() {
       setSelectedRunId(payload.id);
       setActiveDomain(payload.domain);
       setActiveView("workbench");
+      setProcurementSurface(domain === "procurement" ? "queue" : "queue");
       setApiError(null);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "API unavailable");
@@ -414,6 +483,7 @@ export function App() {
       setSelectedRunId(payload.id);
       setActiveDomain(payload.domain);
       setActiveView("workbench");
+      setProcurementSurface("detail");
       setApiError(null);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "API unavailable");
@@ -495,19 +565,24 @@ export function App() {
   const isLegal = activeDomain === "legal" || run?.domain === "legal";
   const legalDecision = isLegal && run ? (run.extracted_notice as LegalDecision) : null;
   const procurementNotice = !isLegal && run ? (run.extracted_notice as ProcurementNotice) : null;
+  const procurementDisplay = procurementNotice?.display ?? null;
   const procurementActionPayload = !isLegal ? (run?.action_payload as ProcurementActionPayload | null | undefined) : null;
   const workflowSteps = run?.workflow_steps ?? fallbackWorkflowSteps;
   const lots = procurementNotice?.lots ?? [];
   const validation = run?.extracted_notice?.validation;
   const firstEvidence = run?.evidence?.[0];
   const navItems = navConfig.map((item) => ({ ...item, active: item.id === activeView }));
-  const deadlineTime = lots[0]?.submission_deadline_time ?? "not loaded";
+  const deadlineLabel = procurementDisplay?.deadline_label ?? lots[0]?.submission_deadline_date ?? "not loaded";
+  const estimatedValue = procurementDisplay?.estimated_value ?? "sample value";
+  const categoryLabel = procurementDisplay?.category_label ?? procurementNotice?.project.main_cpv ?? "category pending";
+  const matchScore = procurementDisplay?.match_score ?? 0;
+  const recommendation = procurementDisplay?.recommended_action ?? "Review";
+  const reviewStatus = procurementDisplay?.review_status ?? "Needs review";
   const correctionApplied = Boolean(
     run?.audit_events.some((event) => event.event_type === "human_review.correction_applied"),
   );
   const actionStatus = formatActionStatus(procurementActionPayload?.status);
   const safetyStatus = formatSafetyStatus(procurementActionPayload?.security_scan.status);
-  const savedStatus = run ? "saved" : "pending";
   const canPrepareAction = Boolean(run && run.status === "ready_for_action" && !run.action_payload);
   const canApproveAction = Boolean(
     run && run.status === "action_prepared" && procurementActionPayload?.status === "prepared",
@@ -519,7 +594,7 @@ export function App() {
   const primaryCount = isLegal ? (legalDecision?.citations.length ?? 3) : (run?.document?.lot_count ?? (lots.length || 3));
   const primaryCountLabel = isLegal ? "citations" : "lots";
   const evidenceLabel = isLegal ? "Evidence" : "Evidence";
-  const handoffLabel = isLegal ? "Research packet" : "ERP handoff";
+  const handoffLabel = isLegal ? "Research packet" : "Bid packet";
   const handoffStatus = isLegal ? (run?.action_payload ? "generated" : "pending") : actionStatus;
 
   return (
@@ -576,10 +651,10 @@ export function App() {
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-5">
                 <span className="border-b-2 border-ink pb-2 text-sm font-semibold">
-                  {isLegal ? "Legal workbench" : "Tender workbench"}
+                  {isLegal ? "Legal workbench" : procurementSurface === "queue" ? "Tender Queue" : "Tender Review"}
                 </span>
                 <span className="pb-2 text-sm text-muted">
-                  {isLegal ? "Swiss court decision research" : "Swissgrid multi-lot tender"}
+                  {isLegal ? "Swiss court decision research" : procurementSurface === "queue" ? "Procurement opportunities" : "Swissgrid multi-lot tender"}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
@@ -589,10 +664,10 @@ export function App() {
             <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               {activeView === "workbench" ? (
                 <div className="grid flex-1 grid-cols-2 gap-4 md:grid-cols-5">
-                  <TopMetric label={isLegal ? "Case" : "Publication"} value={isLegal ? shortCaseId(primaryDocumentId) : `TED ${shortPublication(primaryDocumentId)}`} />
-                  <TopMetric label={isLegal ? "Citations" : "Lots"} value={`${primaryCount}`} suffix={primaryCountLabel} />
-                  <TopMetric label="Data checks" value={validation?.schema_valid ? "passed" : "pending"} />
-                  <TopMetric label="Audit trail" value={`${run?.audit_events?.length ?? 0}`} />
+                  <TopMetric label={isLegal ? "Case" : "Estimated value"} value={isLegal ? shortCaseId(primaryDocumentId) : estimatedValue} />
+                  <TopMetric label={isLegal ? "Citations" : "Deadline"} value={isLegal ? `${primaryCount}` : deadlineLabel} suffix={isLegal ? primaryCountLabel : undefined} />
+                  <TopMetric label={isLegal ? "Data checks" : "Match score"} value={isLegal ? (validation?.schema_valid ? "passed" : "pending") : `${matchScore}%`} />
+                  <TopMetric label={isLegal ? "Audit trail" : "Recommendation"} value={isLegal ? `${run?.audit_events?.length ?? 0}` : recommendation} />
                   <TopMetric label={handoffLabel} value={handoffStatus} />
                 </div>
               ) : (
@@ -651,130 +726,48 @@ export function App() {
           </header>
 
           {activeView === "workbench" ? (
-            <div className="grid flex-1 grid-cols-1 gap-4 bg-[#fbfbfc] p-4 lg:grid-cols-[300px_1fr] 2xl:grid-cols-[300px_1fr_340px]">
-              <Panel title={isLegal ? "Court decision" : "Tender notice"} icon={IconFileText}>
-                <div className="rounded-2xl border border-line bg-[#fafbfc] p-4">
-                  <p className="text-sm font-semibold leading-5">
-                    {run?.document_title ?? "Loading sample run"}
-                  </p>
-                  <p className="mt-3 text-sm leading-6 text-muted">
-                    {isLegal
-                      ? legalDecision?.court ?? "Swiss Federal Supreme Court"
-                      : procurementNotice?.buyer.name ?? "Swissgrid AG - Engineering & Construction"}
-                  </p>
-                </div>
-                <dl className="mt-4 space-y-3 text-sm">
-                  <Meta label={isLegal ? "Case" : "Publication"} value={primaryDocumentId} />
-                  <Meta label={isLegal ? "Court" : "Reader"} value={isLegal ? legalDecision?.chamber ?? "I. civil law division" : "PDF text reader"} />
-                  <Meta label={isLegal ? "Decision date" : "Pages"} value={isLegal ? legalDecision?.decision_date ?? "2025-11-12" : formatNullable(run?.document?.page_count)} />
-                  <Meta label="Source" value={run?.document?.source_available ? "source PDF" : isLegal ? "legal fixture" : "sample data"} />
-                  <Meta label={isLegal ? "Citations" : "Lots"} value={`${primaryCount}`} />
-                </dl>
-              </Panel>
-
-              <Panel title={isLegal ? "Legal workflow" : "Tender workflow"} icon={IconGitBranch} spacious>
-                <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
-                      {isLegal ? "Current legal run" : "Current tender run"}
-                    </p>
-                    <h3 className="mt-1 text-xl font-semibold">
-                      {isLegal ? "Decision-to-research progress" : "Review and handoff progress"}
-                    </h3>
-                  </div>
-                  <div className="text-sm text-muted">
-                    {workflowSteps.filter((step) => step.state === "complete").length}/{workflowSteps.length} complete
-                  </div>
-                </div>
-                <WorkflowTimeline steps={workflowSteps} />
-                <div className="mt-5 rounded-2xl border border-line bg-[#fbfcfe] p-4">
-                  <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-                    <IconPlayerPlay size={16} stroke={iconStroke} />
-                    Current stage: {formatWorkflowStage(run?.current_step)}
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
-                    <Metric label="Data checks" value={validation?.schema_valid ? "passed" : "pending"} />
-                    <Metric label={isLegal ? "Case type" : "Tender type"} value={isLegal ? legalDecision?.case_type ?? "public procurement appeal" : formatTenderType(procurementNotice?.project.procedure_type)} />
-                    <Metric label={isLegal ? "Outcome" : "Category code"} value={isLegal ? legalDecision?.outcome ?? "not loaded" : procurementNotice?.project.main_cpv ?? "45232210"} />
-                  </div>
-                </div>
-                {firstEvidence ? (
-                  <div className="mt-5 rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
-                    <div className="mb-2 flex items-center gap-2 font-semibold">
-                      <IconSearch size={16} stroke={iconStroke} />
-                      {firstEvidence.label}
-                    </div>
-                    <p className="leading-6 text-muted">{firstEvidence.text}</p>
-                  </div>
-                ) : null}
-              </Panel>
-
-              <div className="lg:col-span-2 2xl:col-span-1">
-                <Panel title={isLegal ? "Research packet" : "Review and handoff"} icon={IconShieldCheck}>
-                  <div className="space-y-3">
-                    <ReviewItem
-                      icon={IconCircleCheck}
-                      label="Data checks"
-                      tone={validation?.schema_valid ? "success" : "neutral"}
-                      value={validation?.schema_valid ? "passed" : "pending"}
-                    />
-                    <ReviewItem icon={IconBraces} label={isLegal ? "Legal metadata" : "Tender data"} tone="success" value="ready" />
-                    <ReviewItem icon={IconLayersIntersect} label={isLegal ? "Citations grounded" : "Lots found"} tone="success" value={isLegal ? `${legalDecision?.citations.length ?? 3} citations` : `${lots.length || 3} lots`} />
-                    <ReviewItem icon={IconDatabase} label="Run record" tone="neutral" value={savedStatus} />
-                    <ReviewItem icon={IconLock} label={handoffLabel} tone={run?.action_payload ? "success" : "warning"} value={handoffStatus} />
-                  </div>
-                  {isLegal ? (
-                    <LegalResearchCard decision={legalDecision} />
-                  ) : (
-                    <>
-                      <div className="mt-4 rounded-2xl border border-[#ffe0bf] bg-[#fff8f1] p-3 text-sm">
-                        <div className="flex items-center justify-between gap-3">
-                          <div>
-                            <p className="font-semibold text-ink">Submission deadline</p>
-                            <p className="mt-1 text-xs text-muted">{deadlineTime}</p>
-                          </div>
-                          <span className="rounded-full bg-panel px-2.5 py-1 text-xs font-semibold text-warning">
-                            {correctionApplied ? "confirmed" : "needs review"}
-                          </span>
-                        </div>
-                        <button
-                          className="mt-3 w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm font-semibold text-ink shadow-panel disabled:cursor-not-allowed disabled:text-muted"
-                          disabled={!run || correctionApplied || correctingReview}
-                          onClick={() => void applyDeadlineCorrection()}
-                          type="button"
-                        >
-                          {correctionApplied
-                            ? "Deadline confirmed"
-                            : correctingReview
-                              ? "Confirming deadline"
-                              : "Confirm deadline"}
-                        </button>
-                      </div>
-                      <div className="mt-4 rounded-2xl border border-line bg-[#fbfcfe] p-3 text-sm">
-                        <div className="mb-3 flex items-center justify-between gap-3">
-                          <div>
-                            <p className="font-semibold text-ink">ERP handoff</p>
-                            <p className="mt-1 text-xs text-muted">
-                              {procurementActionPayload?.idempotency_key
-                                ? `Key ${procurementActionPayload.idempotency_key.slice(0, 12)}...`
-                                : "Prepare after deadline review"}
-                            </p>
-                          </div>
-                          <span className="rounded-full bg-[#edf3ff] px-2.5 py-1 text-xs font-semibold text-blue">
-                            {formatAdapter(procurementActionPayload?.adapter)}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-1 gap-2">
-                          <ActionButton disabled={!canPrepareAction || actionBusy !== null} icon={IconShieldCheck} label={actionBusy === "prepare" ? "Preparing payload" : "Prepare ERP payload"} onClick={() => void runActionStep("prepare")} />
-                          <ActionButton disabled={!canApproveAction || actionBusy !== null} icon={IconCircleCheck} label={actionBusy === "approve" ? "Approving handoff" : "Approve handoff"} onClick={() => void runActionStep("approve")} />
-                          <ActionButton disabled={!canExecuteAction || actionBusy !== null} icon={IconSend} label={actionBusy === "execute" ? "Sending to ERP" : "Send to ERP"} onClick={() => void runActionStep("execute")} />
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </Panel>
-              </div>
-            </div>
+            isLegal ? (
+              <LegalWorkbench
+                evidence={firstEvidence}
+                legalDecision={legalDecision}
+                primaryCount={primaryCount}
+                primaryDocumentId={primaryDocumentId}
+                run={run}
+                validation={validation}
+                workflowSteps={workflowSteps}
+              />
+            ) : procurementSurface === "queue" ? (
+              <TenderQueue
+                display={procurementDisplay}
+                notice={procurementNotice}
+                onOpenTender={() => setProcurementSurface("detail")}
+                run={run}
+              />
+            ) : (
+              <TenderReview
+                actionBusy={actionBusy}
+                activeTab={activeDetailTab}
+                bidDecision={bidDecision}
+                canApproveAction={canApproveAction}
+                canExecuteAction={canExecuteAction}
+                canPrepareAction={canPrepareAction}
+                correctionApplied={correctionApplied}
+                correctingReview={correctingReview}
+                display={procurementDisplay}
+                evidence={run?.evidence ?? []}
+                lots={lots}
+                notice={procurementNotice}
+                onActionStep={(step) => void runActionStep(step)}
+                onBackToQueue={() => setProcurementSurface("queue")}
+                onDecision={setBidDecision}
+                onReviewPositions={() => void applyDeadlineCorrection()}
+                onSelectTab={setActiveDetailTab}
+                payload={procurementActionPayload ?? null}
+                run={run}
+                validation={validation}
+                workflowSteps={workflowSteps}
+              />
+            )
           ) : activeView === "runs" ? (
             <RunsView
               runs={runs}
@@ -798,6 +791,526 @@ export function App() {
         </section>
       </div>
     </main>
+  );
+}
+
+function TenderQueue({
+  display,
+  notice,
+  onOpenTender,
+  run,
+}: {
+  display: ProcurementDisplay | null;
+  notice: ProcurementNotice | null;
+  onOpenTender: () => void;
+  run: DemoRun | null;
+}) {
+  const realRow = {
+    id: run?.id ?? "sample-swissgrid",
+    authority: notice?.buyer.name ?? "Swissgrid AG - Engineering & Construction",
+    title: run?.document_title ?? "TR1570, 220kV Muehleberg-St-Triphon",
+    deadline: display?.deadline_label ?? "24 Apr 2026",
+    estimatedValue: display?.estimated_value ?? "CHF 4.8M",
+    category: display?.category_label ?? notice?.project.main_cpv ?? "High-voltage line works",
+    matchScore: display?.match_score ?? 86,
+    reviewStatus: display?.review_status ?? "Positions need review",
+    recommendation: display?.recommended_action ?? "Place bid",
+    note: display?.queue_note ?? "Deterministic TED fixture row for the portfolio demo.",
+  };
+
+  return (
+    <div className="flex-1 bg-[#fbfbfc] p-4">
+      <Panel title="Tender Queue" icon={IconListCheck} spacious>
+        <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-4">
+          <HeroNumber label="Estimated value" value={realRow.estimatedValue} />
+          <HeroNumber label="Deadline" value={realRow.deadline} helper={display?.deadline_urgency ?? "sample deadline"} tone="warning" />
+          <HeroNumber label="Match score" value={`${realRow.matchScore}%`} helper="demo scoring" tone="success" />
+          <HeroNumber label="Recommendation" value={realRow.recommendation} />
+        </div>
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-2xl font-semibold">Active tender review queue</h2>
+            <p className="mt-1 text-sm text-muted">
+              Sample-backed Swissgrid tender plus deterministic placeholder rows for portfolio context.
+            </p>
+          </div>
+          <button
+            className="flex w-fit items-center gap-2 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white shadow-panel"
+            onClick={onOpenTender}
+            type="button"
+          >
+            <IconPlayerPlay size={16} stroke={iconStroke} />
+            Open Swissgrid tender
+          </button>
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-line">
+          <div className="grid grid-cols-[1.2fr_1.7fr_120px_120px_130px_90px_130px_130px] gap-3 bg-[#f8f9fb] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">
+            <span>Authority</span>
+            <span>Tender title</span>
+            <span>Deadline</span>
+            <span>Estimated value</span>
+            <span>CPV / category</span>
+            <span>Match</span>
+            <span>Review status</span>
+            <span>Recommended action</span>
+          </div>
+          <button
+            className="grid w-full grid-cols-[1.2fr_1.7fr_120px_120px_130px_90px_130px_130px] gap-3 border-t border-line bg-panel px-4 py-4 text-left text-sm transition hover:bg-[#fff7fb]"
+            onClick={onOpenTender}
+            type="button"
+          >
+            <span className="font-semibold">{realRow.authority}</span>
+            <span>
+              <span className="block font-medium">{realRow.title}</span>
+              <span className="mt-1 block text-xs text-muted">{realRow.note}</span>
+            </span>
+            <span className="font-semibold text-warning">{realRow.deadline}</span>
+            <span className="font-semibold">{realRow.estimatedValue}</span>
+            <span className="text-muted">{realRow.category}</span>
+            <span className="font-semibold text-success">{realRow.matchScore}%</span>
+            <span>{realRow.reviewStatus}</span>
+            <span className="font-semibold text-accent">{realRow.recommendation}</span>
+          </button>
+          {procurementQueuePlaceholders.map((row) => (
+            <div
+              key={row.id}
+              className="grid grid-cols-[1.2fr_1.7fr_120px_120px_130px_90px_130px_130px] gap-3 border-t border-line bg-panel px-4 py-4 text-sm text-muted"
+            >
+              <span className="font-medium text-ink">{row.authority}</span>
+              <span>
+                <span className="block text-ink">{row.title}</span>
+                <span className="mt-1 block text-xs">{row.note}</span>
+              </span>
+              <span>{row.deadline}</span>
+              <span>{row.estimatedValue}</span>
+              <span>{row.category}</span>
+              <span>{row.matchScore}%</span>
+              <span>{row.reviewStatus}</span>
+              <span>{row.recommendation}</span>
+            </div>
+          ))}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function TenderReview({
+  actionBusy,
+  activeTab,
+  bidDecision,
+  canApproveAction,
+  canExecuteAction,
+  canPrepareAction,
+  correctionApplied,
+  correctingReview,
+  display,
+  evidence,
+  lots,
+  notice,
+  onActionStep,
+  onBackToQueue,
+  onDecision,
+  onReviewPositions,
+  onSelectTab,
+  payload,
+  run,
+  validation,
+  workflowSteps,
+}: {
+  actionBusy: "prepare" | "approve" | "execute" | null;
+  activeTab: DetailTabId;
+  bidDecision: BidDecision;
+  canApproveAction: boolean;
+  canExecuteAction: boolean;
+  canPrepareAction: boolean;
+  correctionApplied: boolean;
+  correctingReview: boolean;
+  display: ProcurementDisplay | null;
+  evidence: EvidenceSnippet[];
+  lots: Lot[];
+  notice: ProcurementNotice | null;
+  onActionStep: (step: "prepare" | "approve" | "execute") => void;
+  onBackToQueue: () => void;
+  onDecision: (decision: BidDecision) => void;
+  onReviewPositions: () => void;
+  onSelectTab: (tab: DetailTabId) => void;
+  payload: ProcurementActionPayload | null;
+  run: DemoRun | null;
+  validation: ValidationMetadata | undefined;
+  workflowSteps: WorkflowStep[];
+}) {
+  const title = run?.document_title ?? "TR1570, 220kV Muehleberg-St-Triphon";
+  const buyer = notice?.buyer.name ?? "Swissgrid AG - Engineering & Construction";
+  const estimatedValue = display?.estimated_value ?? "CHF 4.8M";
+  const deadline = display?.deadline_label ?? lots[0]?.submission_deadline_date ?? "24 Apr 2026";
+  const recommendation = display?.recommended_action ?? "Place bid";
+  const reviewReasons = display?.review_reasons ?? ["Review positions before preparing a bid packet."];
+  const tabs: { id: DetailTabId; label: string; value: string }[] = [
+    { id: "lots", label: "Lots", value: `${lots.length || 3}` },
+    { id: "evidence", label: "Evidence", value: `${evidence.length}` },
+    { id: "bid_packet", label: "Bid packet", value: payload ? formatActionStatus(payload.status) : "not prepared" },
+    { id: "trace", label: "Trace", value: `${workflowSteps.filter((step) => step.state === "complete").length}/${workflowSteps.length}` },
+    { id: "audit", label: "Audit", value: `${run?.audit_events.length ?? 0}` },
+  ];
+
+  return (
+    <div className="grid flex-1 grid-cols-1 gap-4 bg-[#fbfbfc] p-4 xl:grid-cols-[1fr_340px]">
+      <div className="space-y-4">
+        <Panel title="Active tender" icon={IconFileText} spacious>
+          <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="max-w-3xl">
+              <button
+                className="mb-3 text-sm font-medium text-muted underline-offset-4 hover:text-ink hover:underline"
+                onClick={onBackToQueue}
+                type="button"
+              >
+                Back to Tender Queue
+              </button>
+              <h2 className="text-2xl font-semibold leading-tight">{title}</h2>
+              <p className="mt-2 text-sm text-muted">{buyer}</p>
+            </div>
+            <span className="w-fit rounded-full bg-[#fff0f7] px-3 py-1.5 text-sm font-semibold text-accent">
+              {recommendation}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+            <HeroNumber label="Estimated value" value={estimatedValue} />
+            <HeroNumber label="Deadline" value={deadline} helper={display?.deadline_urgency ?? "sample deadline"} tone="warning" />
+            <HeroNumber label="Match score" value={`${display?.match_score ?? 86}%`} helper="demo scoring" tone="success" />
+            <HeroNumber label="Review status" value={display?.review_status ?? "Positions need review"} />
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-4">
+            <Metric label="Category" value={display?.category_label ?? notice?.project.main_cpv ?? "High-voltage line works"} />
+            <Metric label="Publication" value={run?.document.publication_number ?? "143002-2026"} />
+            <Metric label="Lots" value={`${lots.length || 3} positions`} />
+            <Metric label="Source" value={run?.document.source_available ? "source PDF" : "sample fixture"} />
+          </div>
+        </Panel>
+
+        <Panel title="Lots and positions" icon={IconLayersIntersect} spacious>
+          <PositionsTable display={display} lots={lots} />
+        </Panel>
+
+        <Panel title="Review details" icon={IconListCheck} spacious>
+          <div className="mb-4 flex flex-wrap gap-2">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                className={`rounded-xl border px-3 py-2 text-sm font-medium ${
+                  activeTab === tab.id
+                    ? "border-ink bg-ink text-white"
+                    : "border-line bg-panel text-muted hover:text-ink"
+                }`}
+                onClick={() => onSelectTab(tab.id)}
+                type="button"
+              >
+                {tab.label} <span className="ml-1 opacity-80">{tab.value}</span>
+              </button>
+            ))}
+          </div>
+          <DetailTabPanel
+            activeTab={activeTab}
+            display={display}
+            evidence={evidence}
+            lots={lots}
+            payload={payload}
+            run={run}
+            validation={validation}
+            workflowSteps={workflowSteps}
+          />
+        </Panel>
+      </div>
+
+      <Panel title="Bid decision" icon={IconShieldCheck}>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            className={`rounded-xl border px-3 py-3 text-sm font-semibold ${
+              bidDecision === "place_bid" ? "border-ink bg-ink text-white" : "border-line bg-panel text-ink"
+            }`}
+            onClick={() => onDecision("place_bid")}
+            type="button"
+          >
+            Place bid
+          </button>
+          <button
+            className={`rounded-xl border px-3 py-3 text-sm font-semibold ${
+              bidDecision === "pass" ? "border-ink bg-ink text-white" : "border-line bg-panel text-ink"
+            }`}
+            onClick={() => onDecision("pass")}
+            type="button"
+          >
+            Pass
+          </button>
+        </div>
+        <div className="mt-4 rounded-2xl border border-[#ffe0bf] bg-[#fff8f1] p-3 text-sm">
+          <p className="font-semibold text-ink">Why review</p>
+          <ul className="mt-2 space-y-2 text-muted">
+            {reviewReasons.map((reason) => (
+              <li key={reason}>- {reason}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="mt-4 rounded-2xl border border-line bg-[#fbfcfe] p-3 text-sm">
+          <p className="font-semibold text-ink">Bid packet sequence</p>
+          <p className="mt-1 text-xs text-muted">
+            {payload?.idempotency_key ? `Idempotency ${payload.idempotency_key.slice(0, 12)}...` : "Review positions before preparing a packet."}
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-2">
+            <ActionButton disabled={!run || correctionApplied || correctingReview} icon={IconListCheck} label={correctionApplied ? "Positions reviewed" : correctingReview ? "Reviewing positions" : "Review positions"} onClick={onReviewPositions} />
+            <ActionButton disabled={!canPrepareAction || actionBusy !== null || bidDecision === "pass"} icon={IconShieldCheck} label={actionBusy === "prepare" ? "Preparing bid packet" : "Prepare bid packet"} onClick={() => onActionStep("prepare")} />
+            <ActionButton disabled={!canApproveAction || actionBusy !== null || bidDecision === "pass"} icon={IconCircleCheck} label={actionBusy === "approve" ? "Submitting for approval" : "Submit for approval"} onClick={() => onActionStep("approve")} />
+            <ActionButton disabled={!canExecuteAction || actionBusy !== null || bidDecision === "pass"} icon={IconSend} label={actionBusy === "execute" ? "Sending to ERP" : "Send to ERP"} onClick={() => onActionStep("execute")} />
+          </div>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function LegalWorkbench({
+  evidence,
+  legalDecision,
+  primaryCount,
+  primaryDocumentId,
+  run,
+  validation,
+  workflowSteps,
+}: {
+  evidence: EvidenceSnippet | undefined;
+  legalDecision: LegalDecision | null;
+  primaryCount: number;
+  primaryDocumentId: string;
+  run: DemoRun | null;
+  validation: ValidationMetadata | undefined;
+  workflowSteps: WorkflowStep[];
+}) {
+  return (
+    <div className="grid flex-1 grid-cols-1 gap-4 bg-[#fbfbfc] p-4 lg:grid-cols-[300px_1fr] 2xl:grid-cols-[300px_1fr_340px]">
+      <Panel title="Court decision" icon={IconFileText}>
+        <div className="rounded-2xl border border-line bg-[#fafbfc] p-4">
+          <p className="text-sm font-semibold leading-5">{run?.document_title ?? "Loading legal run"}</p>
+          <p className="mt-3 text-sm leading-6 text-muted">{legalDecision?.court ?? "Swiss Federal Supreme Court"}</p>
+        </div>
+        <dl className="mt-4 space-y-3 text-sm">
+          <Meta label="Case" value={primaryDocumentId} />
+          <Meta label="Court" value={legalDecision?.chamber ?? "I. civil law division"} />
+          <Meta label="Decision date" value={legalDecision?.decision_date ?? "2025-11-12"} />
+          <Meta label="Source" value={run?.document?.source_available ? "source PDF" : "legal fixture"} />
+          <Meta label="Citations" value={`${primaryCount}`} />
+        </dl>
+      </Panel>
+      <Panel title="Legal workflow" icon={IconGitBranch} spacious>
+        <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Current legal run</p>
+            <h3 className="mt-1 text-xl font-semibold">Decision-to-research progress</h3>
+          </div>
+          <div className="text-sm text-muted">
+            {workflowSteps.filter((step) => step.state === "complete").length}/{workflowSteps.length} complete
+          </div>
+        </div>
+        <WorkflowTimeline steps={workflowSteps} />
+        <div className="mt-5 rounded-2xl border border-line bg-[#fbfcfe] p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+            <IconPlayerPlay size={16} stroke={iconStroke} />
+            Current stage: {formatWorkflowStage(run?.current_step)}
+          </div>
+          <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
+            <Metric label="Data checks" value={validation?.schema_valid ? "passed" : "pending"} />
+            <Metric label="Case type" value={legalDecision?.case_type ?? "public procurement appeal"} />
+            <Metric label="Outcome" value={legalDecision?.outcome ?? "not loaded"} />
+          </div>
+        </div>
+        {evidence ? (
+          <div className="mt-5 rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
+            <div className="mb-2 flex items-center gap-2 font-semibold">
+              <IconSearch size={16} stroke={iconStroke} />
+              {evidence.label}
+            </div>
+            <p className="leading-6 text-muted">{evidence.text}</p>
+          </div>
+        ) : null}
+      </Panel>
+      <div className="lg:col-span-2 2xl:col-span-1">
+        <Panel title="Research packet" icon={IconShieldCheck}>
+          <div className="space-y-3">
+            <ReviewItem icon={IconCircleCheck} label="Data checks" tone={validation?.schema_valid ? "success" : "neutral"} value={validation?.schema_valid ? "passed" : "pending"} />
+            <ReviewItem icon={IconBraces} label="Legal metadata" tone="success" value="ready" />
+            <ReviewItem icon={IconLayersIntersect} label="Citations grounded" tone="success" value={`${legalDecision?.citations.length ?? 3} citations`} />
+            <ReviewItem icon={IconDatabase} label="Run record" tone="neutral" value={run ? "saved" : "pending"} />
+            <ReviewItem icon={IconLock} label="Research packet" tone={run?.action_payload ? "success" : "warning"} value={run?.action_payload ? "generated" : "pending"} />
+          </div>
+          <LegalResearchCard decision={legalDecision} />
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
+function HeroNumber({
+  helper,
+  label,
+  tone = "neutral",
+  value,
+}: {
+  helper?: string;
+  label: string;
+  tone?: "neutral" | "success" | "warning";
+  value: string;
+}) {
+  const toneClass = tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-ink";
+
+  return (
+    <div className="rounded-2xl border border-line bg-[#fbfcfe] p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
+      <p className={`mt-2 text-3xl font-semibold leading-none ${toneClass}`}>{value}</p>
+      {helper ? <p className="mt-2 text-xs text-muted">{helper}</p> : null}
+    </div>
+  );
+}
+
+function PositionsTable({ display, lots }: { display: ProcurementDisplay | null; lots: Lot[] }) {
+  const lotReviewById = new Map((display?.lot_reviews ?? []).map((review) => [review.lot_id, review]));
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-line">
+      <div className="grid grid-cols-[1.5fr_110px_130px_140px_120px_90px] gap-3 bg-[#f8f9fb] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">
+        <span>Position</span>
+        <span>CPV</span>
+        <span>Deadline</span>
+        <span>Documents</span>
+        <span>Review</span>
+        <span>Evidence</span>
+      </div>
+      <div className="divide-y divide-line">
+        {lots.map((lot) => {
+          const review = lotReviewById.get(lot.id);
+          return (
+            <div
+              key={lot.id}
+              className="grid grid-cols-[1.5fr_110px_130px_140px_120px_90px] gap-3 bg-panel px-4 py-4 text-sm"
+            >
+              <span>
+                <span className="block font-semibold">{lot.id}</span>
+                <span className="mt-1 block text-muted">{pickTitle(lot.title)}</span>
+              </span>
+              <span className="text-muted">{lot.main_cpv}</span>
+              <span className="font-medium">{formatDate(lot.submission_deadline_date)}</span>
+              <span className="text-muted">
+                {review?.document_access_label ?? (lot.document_access_restricted ? "Restricted SIMAP" : "Open access")}
+              </span>
+              <span className={review?.review_state === "Needs review" ? "font-semibold text-warning" : "font-semibold text-success"}>
+                {review?.review_state ?? "Ready"}
+              </span>
+              <span className="text-muted">{review?.evidence_count ?? 1}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function DetailTabPanel({
+  activeTab,
+  display,
+  evidence,
+  lots,
+  payload,
+  run,
+  validation,
+  workflowSteps,
+}: {
+  activeTab: DetailTabId;
+  display: ProcurementDisplay | null;
+  evidence: EvidenceSnippet[];
+  lots: Lot[];
+  payload: ProcurementActionPayload | null;
+  run: DemoRun | null;
+  validation: ValidationMetadata | undefined;
+  workflowSteps: WorkflowStep[];
+}) {
+  if (activeTab === "lots") {
+    return <PositionsTable display={display} lots={lots} />;
+  }
+
+  if (activeTab === "evidence") {
+    return (
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        {evidence.map((snippet) => (
+          <div key={snippet.id} className="rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <p className="font-semibold">{snippet.label}</p>
+              <span className="text-xs text-muted">{snippet.page ? `p. ${snippet.page}` : "fixture"}</span>
+            </div>
+            <p className="leading-6 text-muted">{snippet.text}</p>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (activeTab === "bid_packet") {
+    return payload ? (
+      <div className="rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
+        <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Metric label="Packet status" value={formatActionStatus(payload.status)} />
+          <Metric label="Adapter" value={formatAdapter(payload.adapter)} />
+          <Metric label="Idempotency" value={`${payload.idempotency_key.slice(0, 12)}...`} />
+        </div>
+        <pre className="max-h-72 overflow-auto rounded-2xl bg-[#f6f8fb] p-4 text-xs leading-5 text-ink">
+          {JSON.stringify(
+            {
+              publication_number: payload.publication_number,
+              lots: payload.lots,
+              security_scan: payload.security_scan,
+              approval: payload.approval,
+              execution: payload.execution,
+            },
+            null,
+            2,
+          )}
+        </pre>
+      </div>
+    ) : (
+      <div className="rounded-2xl border border-line bg-[#fbfcfe] p-6 text-sm text-muted">
+        Prepare bid packet to preview the mock ERP payload.
+      </div>
+    );
+  }
+
+  if (activeTab === "trace") {
+    return (
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_300px]">
+        <WorkflowTimeline steps={workflowSteps} />
+        <div className="rounded-2xl border border-line bg-[#fbfcfe] p-4">
+          <p className="mb-3 flex items-center gap-2 text-sm font-semibold">
+            <IconPlayerPlay size={16} stroke={iconStroke} />
+            Current stage: {formatWorkflowStage(run?.current_step)}
+          </p>
+          <div className="space-y-3 text-sm">
+            <Metric label="Schema" value={validation?.schema_valid ? "valid" : "pending"} />
+            <Metric label="Parser" value={validation?.parser ?? "pymupdf+cleanup"} />
+            <Metric label="Provider" value={validation?.provider ?? "fake"} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {(run?.audit_events ?? []).map((event, index) => (
+        <div key={event.id} className="rounded-2xl border border-line bg-[#fbfcfe] p-4 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-semibold">{index + 1}. {event.event_type}</span>
+            <span className="text-xs text-muted">{event.actor}</span>
+          </div>
+          <p className="mt-2 leading-6 text-muted">{event.message}</p>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -1105,7 +1618,7 @@ function formatWorkflowStage(step: string | undefined) {
     precedents: "precedents ranked",
     review: "reviewer check",
     security_scan: "safety check",
-    action: "ERP handoff",
+    action: "bid packet",
     research_packet: "research packet",
     completed: "sent to ERP",
   };
@@ -1154,6 +1667,17 @@ function WorkflowTimeline({ steps }: { steps: WorkflowStep[] }) {
 
 function formatNullable(value: number | null | undefined) {
   return value == null ? "not loaded" : `${value}`;
+}
+
+function pickTitle(title: Record<string, string>) {
+  return title.FRA ?? title.DEU ?? Object.values(title)[0] ?? "Untitled position";
+}
+
+function formatDate(value: string) {
+  if (!value) return "not loaded";
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date);
 }
 
 function shortRunId(runId: string) {
@@ -1249,7 +1773,7 @@ function formatWorkflowStageLabel(label: string) {
     Validated: "Data checked",
     Review: "Reviewer check",
     "Security Scan": "Safety check",
-    Action: "ERP handoff",
+    Action: "Bid packet",
     "Decision Selected": "Decision selected",
     "Decision Parsed": "Decision read",
     "Metadata Extracted": "Metadata extracted",

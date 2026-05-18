@@ -89,6 +89,10 @@ def test_sample_run_endpoint() -> None:
     assert body["document"]["lot_count"] == 3
     assert body["workflow_steps"][5] == {"id": "security_scan", "label": "Security Scan", "state": "pending"}
     assert body["extracted_notice"]["validation"]["schema_valid"] is True
+    assert body["extracted_notice"]["display"]["estimated_value"] == "CHF 4.8M"
+    assert body["extracted_notice"]["display"]["match_score"] == 86
+    assert body["extracted_notice"]["display"]["recommended_action"] == "Place bid"
+    assert len(body["extracted_notice"]["display"]["lot_reviews"]) == 3
     assert [lot["id"] for lot in body["extracted_notice"]["lots"]] == [
         "LOT-0001",
         "LOT-0002",
