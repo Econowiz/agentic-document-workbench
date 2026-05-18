@@ -13,7 +13,7 @@ The demo is intentionally small and measurable. It uses TED notice `143002-2026`
 3. Select `Place bid`, then `Review positions`.
 4. Prepare the bid packet, submit it for approval, and send the idempotent mock ERP handoff.
 5. Inspect `Evidence`, `Bid packet`, `Trace`, and `Audit`.
-6. Open Evals to show the three-sample deterministic regression surface and provider comparison.
+6. Open Evals to show the three-sample deterministic regression surface, supplier top-match gate, and provider comparison.
 
 ## Screenshots
 

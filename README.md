@@ -1,23 +1,41 @@
 # Agentic Document-to-Action Workbench
 
-A portfolio-grade operator console for turning messy procurement documents into validated, observable, auditable AI workflows with human approval, evals, and safe tool execution.
+A reviewer-ready portfolio project for turning messy procurement and legal documents into validated, auditable, human-approved workflow outputs.
 
-## Thesis
+## What To Look At First
 
-Most "AI for documents" demos stop at extraction. Real workflows fail somewhere between the parse and the downstream write: a field is wrong, a citation is hallucinated, a tool is called with the wrong scope, an action is duplicated, or a human reviewer never sees the uncertain output. This project treats those failure modes as first-class concerns.
+This is not a chatbot, a RAG tutorial, or a single extraction script. The product surface shows two verticals on one workflow foundation:
 
-It is not a chatbot, not a RAG tutorial, and not a prompt wrapper. It is a stateful LangGraph-style workflow that takes a real document (a Swiss tender or a Swiss court decision), extracts a typed schema, validates it, retrieves grounding evidence, routes low-confidence fields to human review, prepares a downstream action, gates the action behind authorization and approval, and only then executes against a mock ERP or document API. Every run produces a trace, an audit log, and an eval score.
+- **Procurement**: open a Swissgrid tender, inspect lots and supplier matches, review risky positions, prepare a bid packet, approve it, and send an idempotent mock ERP handoff.
+- **Legal**: open a Swiss Federal Supreme Court fixture, read the Regeste, inspect grounded citations and related precedents, prepare a research packet, and copy a formatted citation.
 
-The system is designed for two verticals on one engine:
-
-- **Procurement** (implemented flagship): SIMAP / OpenTender-style notices to reviewed mock ERP action.
-- **Legal** (implemented narrow vertical): Swiss court decision to grounded research packet with citation-checked precedents.
+Under the surface, both paths share typed schemas, evidence snippets, audit events, eval gates, optional Langfuse export, and no-key deterministic defaults.
 
 ## Screenshots
 
 ![Procurement tender queue](docs/assets/procurement/01-workbench-overview.png)
 
 ![Legal case search](docs/assets/legal/01-case-search.png)
+
+## Run The Demo
+
+```bash
+cp .env.example .env
+docker compose up --build -d
+docker compose exec backend alembic upgrade head
+```
+
+Then open:
+
+- UI: `http://localhost:5173`
+- API health: `http://localhost:8000/health`
+
+Reviewer path:
+
+1. Start on `Tender Queue`, open `TED 143002`, inspect supplier matches, then prepare/approve/send the mock ERP handoff.
+2. Switch to `Legal`, open `BGer 4A_123/2025`, inspect Regeste/citations/precedents, then prepare the research packet.
+3. Open `Evals` to see procurement extraction, supplier top-match, legal retrieval, and provider-comparison gates.
+4. Open `Trace` and `Audit` panels to verify local workflow state and execution history.
 
 ## Status
 
@@ -37,12 +55,24 @@ Gemini is wired as an opt-in Vertex AI provider behind the same interface and ha
 - Observability and traceability per run, with optional Langfuse export.
 - Security boundaries against prompt injection inside uploaded documents.
 
+## Implemented vs Deferred
+
+| Area | Implemented | Deferred |
+| --- | --- | --- |
+| Procurement | TED sample run, lot review, supplier catalogue matching, bid packet, mock ERP handoff | Live supplier inventory, real ERP write, broad tender ingestion |
+| Legal | Case search fixture, Regeste-led case view, grounded citations, related precedents, research packet | Live OpenCaseLaw ingestion, full corpus search, legal advice workflow |
+| Evals | Three TED samples, supplier top-match gate, legal retrieval mini-corpus, provider comparison | Large benchmark, hybrid/vector legal retrieval, production score history |
+| Observability | Local trace/audit, optional Langfuse trace URL when configured | Required hosted tracing, production dashboards |
+| Infrastructure | Docker Compose, Postgres, Redis reserved as future queue boundary | Public deployment, async worker, auth, tenanting |
+
 ## Portfolio Walkthrough
 
+- Reviewer guide: [`docs/REVIEWER_GUIDE.md`](docs/REVIEWER_GUIDE.md)
 - Case study: [`docs/PROCUREMENT_CASE_STUDY.md`](docs/PROCUREMENT_CASE_STUDY.md)
 - Legal case study: [`docs/LEGAL_CASE_STUDY.md`](docs/LEGAL_CASE_STUDY.md)
 - Two-minute demo script: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md)
 - Evals and optional Gemini smoke: [`docs/EVALS.md`](docs/EVALS.md)
+- Release notes: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)
 
 ## Repository
 
@@ -59,22 +89,9 @@ agentic-document-workbench/
   docker-compose.yml
 ```
 
-## Quickstart
+## Local Checks
 
-```bash
-cp .env.example .env
-docker compose up --build -d
-docker compose exec backend alembic upgrade head
-```
-
-Then open:
-
-- API health: `http://localhost:8000/health`
-- UI: `http://localhost:5173`
-
-No real model key is required. The default vertical uses `MODEL_PROVIDER=fake`; set `MODEL_PROVIDER=gemini` plus Vertex AI project/location settings when testing the opt-in Gemini adapter. Local Gemini smoke uses Google ADC; Docker remains no-key unless credentials are mounted outside git.
-
-Local checks:
+No real model key is required. The default path uses `MODEL_PROVIDER=fake`; set `MODEL_PROVIDER=gemini` plus Vertex AI project/location settings only when testing the opt-in Gemini adapter. Local Gemini smoke uses Google ADC; Docker remains no-key unless credentials are mounted outside git.
 
 ```bash
 cd backend
