@@ -1,0 +1,121 @@
+{
+  "corpus_version": "legal-mini-corpus-v1",
+  "corpus": [
+    {
+      "case_id": "BGer 4A_123/2025",
+      "court": "Swiss Federal Supreme Court",
+      "decision_date": "2025-11-12",
+      "case_type": "public procurement appeal",
+      "legal_basis": ["Art. 9 BV", "Art. 29 Abs. 2 BV", "Art. 53 IVoeB"],
+      "summary": "Public procurement appeal concerning qualitative award-criteria scoring, right to be heard, arbitrariness review, and documentation of the authority's evaluation method.",
+      "citations": ["BGE 141 III 28 E. 3.2.4", "BGE 143 III 65 E. 5.2", "Art. 53 IVoeB"],
+      "grounded_citation_count": 3,
+      "citation_count": 3
+    },
+    {
+      "case_id": "BGer 2C_698/2019",
+      "court": "Swiss Federal Supreme Court",
+      "decision_date": "2020-05-04",
+      "case_type": "procurement scoring",
+      "legal_basis": ["Art. 9 BV", "BoeB"],
+      "summary": "Explains judicial restraint when reviewing procurement scoring discretion and technical evaluation matrices.",
+      "citations": ["BGer 2C_698/2019 E. 4.3"],
+      "grounded_citation_count": 1,
+      "citation_count": 1
+    },
+    {
+      "case_id": "BGE 141 III 28",
+      "court": "Swiss Federal Supreme Court",
+      "decision_date": "2015-01-20",
+      "case_type": "arbitrariness review",
+      "legal_basis": ["Art. 9 BV"],
+      "summary": "Sets the grounding standard for arbitrariness review and explains the limited intervention threshold.",
+      "citations": ["BGE 141 III 28 E. 3.2.4"],
+      "grounded_citation_count": 1,
+      "citation_count": 1
+    },
+    {
+      "case_id": "BVGer B-1185/2022",
+      "court": "Federal Administrative Court",
+      "decision_date": "2022-09-15",
+      "case_type": "award criteria",
+      "legal_basis": ["BoeB", "IVoeB"],
+      "summary": "Compares documentation duties for qualitative procurement criteria and explains when award reasoning is sufficient.",
+      "citations": ["BVGer B-1185/2022 E. 6.1"],
+      "grounded_citation_count": 1,
+      "citation_count": 1
+    },
+    {
+      "case_id": "BGE 143 III 65",
+      "court": "Swiss Federal Supreme Court",
+      "decision_date": "2017-02-03",
+      "case_type": "right to be heard",
+      "legal_basis": ["Art. 29 Abs. 2 BV"],
+      "summary": "Discusses the right to be heard and the level of reasoning required in administrative decisions.",
+      "citations": ["BGE 143 III 65 E. 5.2"],
+      "grounded_citation_count": 1,
+      "citation_count": 1
+    },
+    {
+      "case_id": "BVGer B-4020/2021",
+      "court": "Federal Administrative Court",
+      "decision_date": "2021-11-18",
+      "case_type": "public procurement exclusion",
+      "legal_basis": ["BoeB"],
+      "summary": "Concerns exclusion for incomplete tender documents rather than scoring discretion.",
+      "citations": ["BVGer B-4020/2021 E. 5.4"],
+      "grounded_citation_count": 1,
+      "citation_count": 1
+    },
+    {
+      "case_id": "BGer 5A_612/2020",
+      "court": "Swiss Federal Supreme Court",
+      "decision_date": "2020-12-09",
+      "case_type": "family law",
+      "legal_basis": ["ZGB"],
+      "summary": "Family-law dispute about maintenance obligations and procedural standing.",
+      "citations": ["BGer 5A_612/2020 E. 2.1"],
+      "grounded_citation_count": 1,
+      "citation_count": 1
+    },
+    {
+      "case_id": "BGE 138 II 42",
+      "court": "Swiss Federal Supreme Court",
+      "decision_date": "2012-01-12",
+      "case_type": "tax law",
+      "legal_basis": ["DBG"],
+      "summary": "Tax-law decision concerning deductibility and assessment procedure.",
+      "citations": ["BGE 138 II 42 E. 3.1"],
+      "grounded_citation_count": 1,
+      "citation_count": 1
+    },
+    {
+      "case_id": "BVGer A-2233/2018",
+      "court": "Federal Administrative Court",
+      "decision_date": "2019-03-21",
+      "case_type": "data protection",
+      "legal_basis": ["DSG"],
+      "summary": "Administrative data-protection access request unrelated to procurement scoring.",
+      "citations": ["BVGer A-2233/2018 E. 4.2"],
+      "grounded_citation_count": 1,
+      "citation_count": 1
+    }
+  ],
+  "queries": [
+    {
+      "id": "q-procurement-scoring",
+      "query": "public procurement scoring arbitrariness Art. 9 BV",
+      "relevant_case_ids": ["BGer 4A_123/2025", "BGer 2C_698/2019", "BGE 141 III 28"]
+    },
+    {
+      "id": "q-award-documentation",
+      "query": "qualitative award criteria documentation right to be heard",
+      "relevant_case_ids": ["BGer 4A_123/2025", "BVGer B-1185/2022", "BGE 143 III 65"]
+    },
+    {
+      "id": "q-citation-grounding",
+      "query": "citation grounding arbitrariness review BGE 141 III 28",
+      "relevant_case_ids": ["BGE 141 III 28", "BGer 4A_123/2025"]
+    }
+  ]
+}

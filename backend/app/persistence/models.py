@@ -19,6 +19,7 @@ class WorkflowRunRecord(Base):
     current_step: Mapped[str] = mapped_column(String(64), nullable=False)
     document_title: Mapped[str] = mapped_column(Text, nullable=False)
     operator_name: Mapped[str] = mapped_column(Text, nullable=False)
+    trace_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     document: Mapped[dict] = mapped_column(JSON, nullable=False)
     workflow_steps: Mapped[list] = mapped_column(JSON, nullable=False)
     extracted_notice: Mapped[dict] = mapped_column(JSON, nullable=False)
@@ -50,4 +51,3 @@ class AuditEventRecord(Base):
     event_type: Mapped[str] = mapped_column(String(96), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     run: Mapped[WorkflowRunRecord] = relationship(back_populates="audit_events")
-

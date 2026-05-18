@@ -12,6 +12,7 @@ const sampleRun = {
   document_title:
     "TR1570, 220kV Muehleberg-St-Triphon, travaux de demontage et de montage pour l'assainissement de la ligne aerienne",
   operator_name: "Demo Operator",
+  trace_url: null,
   document: {
     publication_number: "143002-2026",
     title:
@@ -97,9 +98,54 @@ const sampleRun = {
       ],
       queue_note: "Deterministic TED fixture row for the portfolio demo.",
       lot_reviews: [
-        { lot_id: "LOT-0001", review_state: "Needs review", evidence_count: 1, document_access_label: "Restricted SIMAP" },
-        { lot_id: "LOT-0002", review_state: "Ready", evidence_count: 1, document_access_label: "Restricted SIMAP" },
-        { lot_id: "LOT-0003", review_state: "Ready", evidence_count: 1, document_access_label: "Restricted SIMAP" },
+        {
+          lot_id: "LOT-0001",
+          review_state: "Needs review",
+          evidence_count: 1,
+          document_access_label: "Restricted SIMAP",
+          supplier_matches: [
+            {
+              catalogue_ref: "GRID-HTLS-001",
+              supplier_name: "Alpine Grid Services AG",
+              product_label: "HTLS overhead-line installation crew",
+              score: 97,
+              matched_signals: ["CPV 45232210", "6 title keywords"],
+              reason: "HTLS installation matches LOT-0001.",
+            },
+          ],
+        },
+        {
+          lot_id: "LOT-0002",
+          review_state: "Ready",
+          evidence_count: 1,
+          document_access_label: "Restricted SIMAP",
+          supplier_matches: [
+            {
+              catalogue_ref: "GRID-HTLS-001",
+              supplier_name: "Alpine Grid Services AG",
+              product_label: "HTLS overhead-line installation crew",
+              score: 95,
+              matched_signals: ["CPV 45232210", "5 title keywords"],
+              reason: "HTLS installation matches LOT-0002.",
+            },
+          ],
+        },
+        {
+          lot_id: "LOT-0003",
+          review_state: "Ready",
+          evidence_count: 1,
+          document_access_label: "Restricted SIMAP",
+          supplier_matches: [
+            {
+              catalogue_ref: "GRID-ISO-002",
+              supplier_name: "Helvetic Insulator Works",
+              product_label: "Insulator-chain replacement package",
+              score: 90,
+              matched_signals: ["CPV 45232210", "4 title keywords"],
+              reason: "Insulator replacement matches LOT-0003.",
+            },
+          ],
+        },
       ],
     },
   },
@@ -151,6 +197,7 @@ const legalRun = {
   current_step: "research_packet",
   document_title: "Procurement appeal research packet for BGer 4A_123/2025",
   operator_name: "Demo Operator",
+  trace_url: null,
   document: {
     publication_number: "BGer 4A_123/2025",
     title: "Procurement appeal research packet for BGer 4A_123/2025",
@@ -428,6 +475,7 @@ const evalRun = {
     { name: "schema_validity", value: 1, threshold: 0.95, passed: true },
     { name: "required_field_completeness", value: 1, threshold: 0.9, passed: true },
     { name: "evidence_count_per_run", value: 2, threshold: 2, passed: true },
+    { name: "supplier_top_match", value: 1, threshold: 1, passed: true },
   ],
   samples: [
     {
@@ -440,6 +488,7 @@ const evalRun = {
       deadline_match: true,
       notice_type_match: true,
       evidence_count: 3,
+      supplier_match_passed: true,
       passed: true,
     },
     {
@@ -521,6 +570,43 @@ const evalComparison = {
     required_field_completeness: 1,
     passed: true,
   })),
+};
+
+const legalEvalRun = {
+  id: "legal-retrieval-eval-baseline",
+  created_at: "2026-05-17T10:02:00+02:00",
+  status: "passed",
+  metrics: [
+    { name: "precision_at_3", value: 0.778, threshold: 0.6, passed: true },
+    { name: "recall_at_3", value: 1, threshold: 0.8, passed: true },
+    { name: "citation_grounding_rate", value: 1, threshold: 0.95, passed: true },
+  ],
+  samples: [
+    {
+      query_id: "q-procurement-scoring",
+      query: "public procurement scoring arbitrariness Art. 9 BV",
+      expected_case_ids: ["BGer 4A_123/2025", "BGer 2C_698/2019", "BGE 141 III 28"],
+      precision_at_3: 1,
+      recall_at_3: 1,
+      passed: true,
+      retrieved_cases: [
+        {
+          case_id: "BGer 4A_123/2025",
+          court: "Swiss Federal Supreme Court",
+          score: 100,
+          relevant: true,
+          reason: "Matched legal terms.",
+        },
+        {
+          case_id: "BGer 2C_698/2019",
+          court: "Swiss Federal Supreme Court",
+          score: 72,
+          relevant: true,
+          reason: "Matched legal terms.",
+        },
+      ],
+    },
+  ],
 };
 
 const runSummary = {
@@ -606,6 +692,12 @@ describe("App", () => {
           return Promise.resolve({
             ok: true,
             json: () => Promise.resolve(evalComparison),
+          });
+        }
+        if (url.endsWith("/api/evals/legal/latest")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(legalEvalRun),
           });
         }
         if (url.endsWith("/api/runs") && init?.method === "POST") {
@@ -717,12 +809,14 @@ describe("App", () => {
     expect(await screen.findByText("Swissgrid AG - Engineering & Construction")).toBeInTheDocument();
     expect((await screen.findAllByText("CHF 4.8M")).length).toBeGreaterThanOrEqual(1);
     expect((await screen.findAllByText("86%")).length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText("Alpine Grid")).length).toBeGreaterThanOrEqual(1);
     expect((await screen.findAllByText("Place bid")).length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Open Swissgrid tender" }));
 
     expect(await screen.findByText("Active tender")).toBeInTheDocument();
     expect(await screen.findByText("Lots and positions")).toBeInTheDocument();
+    expect((await screen.findAllByText("Alpine Grid Services AG")).length).toBeGreaterThanOrEqual(1);
     expect(await screen.findByText("Review positions")).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Pass" })).toBeInTheDocument();
   });
@@ -797,6 +891,7 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Trace 6/6" }));
     expect(await screen.findByText("Current stage: research packet")).toBeInTheDocument();
+    expect(await screen.findByText("Local trace only")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Audit 5" }));
 
@@ -865,6 +960,7 @@ describe("App", () => {
     expect((await screen.findAllByText("sent")).length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole("button", { name: /Trace/ }));
     expect(await screen.findByText("Current stage: sent to ERP")).toBeInTheDocument();
+    expect(await screen.findByText("Local trace only")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Audit" }));
 
@@ -884,7 +980,11 @@ describe("App", () => {
     expect(screen.getByText("143577-2026")).toBeInTheDocument();
     expect(screen.getByText("146139-2026")).toBeInTheDocument();
     expect(screen.getAllByText("schema validity").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("supplier top match")).toBeInTheDocument();
     expect(screen.getByText("fake candidate vs ted_xml baseline")).toBeInTheDocument();
     expect(screen.getByText("143002-2026: match")).toBeInTheDocument();
+    expect(screen.getByText("Legal retrieval and citation gate")).toBeInTheDocument();
+    expect(screen.getByText("precision at 3")).toBeInTheDocument();
+    expect(screen.getByText("public procurement scoring arbitrariness Art. 9 BV")).toBeInTheDocument();
   });
 });

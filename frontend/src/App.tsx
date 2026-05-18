@@ -61,11 +61,21 @@ type EvidenceSnippet = {
   text: string;
 };
 
+type SupplierMatch = {
+  catalogue_ref: string;
+  supplier_name: string;
+  product_label: string;
+  score: number;
+  matched_signals: string[];
+  reason: string;
+};
+
 type LotDisplay = {
   lot_id: string;
   review_state: string;
   evidence_count: number;
   document_access_label: string;
+  supplier_matches: SupplierMatch[];
 };
 
 type ProcurementDisplay = {
@@ -150,6 +160,7 @@ type DemoRun = {
   current_step: string;
   document_title: string;
   operator_name: string;
+  trace_url?: string | null;
   document: {
     publication_number: string;
     title: string;
@@ -225,6 +236,7 @@ type EvalRun = {
     deadline_match: boolean;
     notice_type_match: boolean;
     evidence_count: number;
+    supplier_match_passed?: boolean | null;
     passed: boolean;
   }[];
 };
@@ -254,6 +266,28 @@ type EvalComparisonRun = {
     field_matches: Record<string, boolean>;
     required_field_completeness: number;
     passed: boolean;
+  }[];
+};
+
+type LegalEvalRun = {
+  id: string;
+  created_at: string;
+  status: "passed" | "failed";
+  metrics: { name: string; value: number; threshold: number; passed: boolean }[];
+  samples: {
+    query_id: string;
+    query: string;
+    expected_case_ids: string[];
+    precision_at_3: number;
+    recall_at_3: number;
+    passed: boolean;
+    retrieved_cases: {
+      case_id: string;
+      court: string;
+      score: number;
+      relevant: boolean;
+      reason: string;
+    }[];
   }[];
 };
 
@@ -359,6 +393,7 @@ export function App() {
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [evalRun, setEvalRun] = useState<EvalRun | null>(null);
   const [evalComparison, setEvalComparison] = useState<EvalComparisonRun | null>(null);
+  const [legalEvalRun, setLegalEvalRun] = useState<LegalEvalRun | null>(null);
   const [activeView, setActiveView] = useState<ViewId>("workbench");
   const [activeDomain, setActiveDomain] = useState<DomainId>("procurement");
   const [procurementSurface, setProcurementSurface] = useState<ProcurementSurface>("queue");
@@ -401,16 +436,25 @@ export function App() {
     return (await response.json()) as EvalComparisonRun;
   }
 
+  async function fetchLegalEvalRun() {
+    const response = await fetch(`${apiBaseUrl}/api/evals/legal/latest`);
+    if (!response.ok) {
+      throw new Error("Legal eval endpoint returned a non-OK response.");
+    }
+    return (await response.json()) as LegalEvalRun;
+  }
+
   useEffect(() => {
     let cancelled = false;
 
     async function loadShellData() {
       try {
-        const [healthResponse, runResponse, evalPayload, comparisonPayload] = await Promise.all([
+        const [healthResponse, runResponse, evalPayload, comparisonPayload, legalEvalPayload] = await Promise.all([
           fetch(`${apiBaseUrl}/health`),
           fetch(`${apiBaseUrl}/api/runs/sample`),
           fetchEvalRun(),
           fetchEvalComparison(),
+          fetchLegalEvalRun(),
         ]);
         if (!healthResponse.ok || !runResponse.ok) {
           throw new Error("API returned a non-OK response.");
@@ -425,6 +469,7 @@ export function App() {
           setRun(runPayload);
           setEvalRun(evalPayload);
           setEvalComparison(comparisonPayload);
+          setLegalEvalRun(legalEvalPayload);
           setRuns(runsPayload);
           setSelectedRunId(runPayload.id);
           setActiveDomain(runPayload.domain);
@@ -595,15 +640,17 @@ export function App() {
         throw new Error(`Action ${step} returned a non-OK response.`);
       }
       const payload = (await response.json()) as DemoRun;
-      const [runsPayload, evalPayload, comparisonPayload] = await Promise.all([
+      const [runsPayload, evalPayload, comparisonPayload, legalEvalPayload] = await Promise.all([
         fetchRunSummaries(),
         fetchEvalRun(),
         fetchEvalComparison(),
+        fetchLegalEvalRun(),
       ]);
       setRun(payload);
       setRuns(runsPayload);
       setEvalRun(evalPayload);
       setEvalComparison(comparisonPayload);
+      setLegalEvalRun(legalEvalPayload);
       setSelectedRunId(payload.id);
       setActiveDomain(payload.domain);
       setApiError(null);
@@ -885,7 +932,7 @@ export function App() {
           ) : activeView === "audit" ? (
             <AuditView run={run} />
           ) : (
-            <EvalsView evalRun={evalRun} evalComparison={evalComparison} />
+            <EvalsView evalRun={evalRun} evalComparison={evalComparison} legalEvalRun={legalEvalRun} />
           )}
 
           <footer className="border-t border-line bg-panel px-5 py-3">
@@ -924,16 +971,18 @@ function TenderQueue({
     reviewStatus: display?.review_status ?? "Positions need review",
     recommendation: display?.recommended_action ?? "Place bid",
     note: display?.queue_note ?? "Deterministic TED fixture row for the portfolio demo.",
+    topSupplier: topSupplierMatch(display)?.supplier_name ?? "Catalogue pending",
   };
 
   return (
     <div className="flex-1 bg-[#fbfbfc] p-4">
       <Panel title="Tender Queue" icon={IconListCheck} spacious>
-        <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-4">
+        <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-5">
           <HeroNumber label="Estimated value" value={realRow.estimatedValue} />
           <HeroNumber label="Deadline" value={realRow.deadline} helper={display?.deadline_urgency ?? "sample deadline"} tone="warning" />
           <HeroNumber label="Match score" value={`${realRow.matchScore}%`} helper="demo scoring" tone="success" />
           <HeroNumber label="Recommendation" value={realRow.recommendation} />
+          <HeroNumber label="Top supplier" value={shortSupplierName(realRow.topSupplier)} helper="catalogue match" />
         </div>
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -1054,6 +1103,7 @@ function TenderReview({
   const deadline = display?.deadline_label ?? lots[0]?.submission_deadline_date ?? "24 Apr 2026";
   const recommendation = display?.recommended_action ?? "Place bid";
   const reviewReasons = display?.review_reasons ?? ["Review positions before preparing a bid packet."];
+  const topMatch = topSupplierMatch(display);
   const tabs: { id: DetailTabId; label: string; value: string }[] = [
     { id: "lots", label: "Lots", value: `${lots.length || 3}` },
     { id: "evidence", label: "Evidence", value: `${evidence.length}` },
@@ -1082,17 +1132,19 @@ function TenderReview({
               {recommendation}
             </span>
           </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-5">
             <HeroNumber label="Estimated value" value={estimatedValue} />
             <HeroNumber label="Deadline" value={deadline} helper={display?.deadline_urgency ?? "sample deadline"} tone="warning" />
             <HeroNumber label="Match score" value={`${display?.match_score ?? 86}%`} helper="demo scoring" tone="success" />
             <HeroNumber label="Review status" value={display?.review_status ?? "Positions need review"} />
+            <HeroNumber label="Supplier match" value={topMatch ? `${topMatch.score}%` : "pending"} helper={topMatch?.supplier_name ?? "catalogue"} tone="success" />
           </div>
-          <div className="mt-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 2xl:grid-cols-5">
             <Metric label="Category" value={display?.category_label ?? notice?.project.main_cpv ?? "High-voltage line works"} />
             <Metric label="Publication" value={run?.document.publication_number ?? "143002-2026"} />
             <Metric label="Lots" value={`${lots.length || 3} positions`} />
             <Metric label="Source" value={run?.document.source_available ? "source PDF" : "sample fixture"} />
+            <Metric label="Top supplier" value={topMatch?.supplier_name ?? "Catalogue pending"} />
           </div>
         </Panel>
 
@@ -1485,21 +1537,23 @@ function PositionsTable({ display, lots }: { display: ProcurementDisplay | null;
 
   return (
     <div className="overflow-hidden rounded-2xl border border-line">
-      <div className="grid grid-cols-[1.5fr_110px_130px_140px_120px_90px] gap-3 bg-[#f8f9fb] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">
+      <div className="grid grid-cols-[1.45fr_96px_120px_150px_150px_110px_80px] gap-3 bg-[#f8f9fb] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">
         <span>Position</span>
         <span>CPV</span>
         <span>Deadline</span>
         <span>Documents</span>
+        <span>Supplier match</span>
         <span>Review</span>
         <span>Evidence</span>
       </div>
       <div className="divide-y divide-line">
         {lots.map((lot) => {
           const review = lotReviewById.get(lot.id);
+          const supplierMatch = review?.supplier_matches[0];
           return (
             <div
               key={lot.id}
-              className="grid grid-cols-[1.5fr_110px_130px_140px_120px_90px] gap-3 bg-panel px-4 py-4 text-sm"
+              className="grid grid-cols-[1.45fr_96px_120px_150px_150px_110px_80px] gap-3 bg-panel px-4 py-4 text-sm"
             >
               <span>
                 <span className="block font-semibold">{lot.id}</span>
@@ -1509,6 +1563,14 @@ function PositionsTable({ display, lots }: { display: ProcurementDisplay | null;
               <span className="font-medium">{formatDate(lot.submission_deadline_date)}</span>
               <span className="text-muted">
                 {review?.document_access_label ?? (lot.document_access_restricted ? "Restricted SIMAP" : "Open access")}
+              </span>
+              <span>
+                <span className="block font-semibold text-success">
+                  {supplierMatch ? `${supplierMatch.score}%` : "pending"}
+                </span>
+                <span className="mt-1 block text-xs text-muted">
+                  {supplierMatch?.supplier_name ?? "Catalogue match"}
+                </span>
               </span>
               <span className={review?.review_state === "Needs review" ? "font-semibold text-warning" : "font-semibold text-success"}>
                 {review?.review_state ?? "Ready"}
@@ -1603,6 +1665,7 @@ function DetailTabPanel({
             <Metric label="Schema" value={validation?.schema_valid ? "valid" : "pending"} />
             <Metric label="Parser" value={validation?.parser ?? "pymupdf+cleanup"} />
             <Metric label="Provider" value={validation?.provider ?? "fake"} />
+            <TraceExport traceUrl={run?.trace_url} />
           </div>
         </div>
       </div>
@@ -1726,6 +1789,7 @@ function LegalDetailTabPanel({
             <Metric label="Schema" value={validation?.schema_valid ? "valid" : "pending"} />
             <Metric label="Parser" value={validation?.parser ?? "fixture+citation-check"} />
             <Metric label="Provider" value={validation?.provider ?? "fake"} />
+            <TraceExport traceUrl={run?.trace_url} />
           </div>
         </div>
       </div>
@@ -1842,18 +1906,38 @@ function AuditView({ run }: { run: DemoRun | null }) {
 function EvalsView({
   evalRun,
   evalComparison,
+  legalEvalRun,
 }: {
   evalRun: EvalRun | null;
   evalComparison: EvalComparisonRun | null;
+  legalEvalRun: LegalEvalRun | null;
 }) {
   const metrics = evalRun?.metrics ?? [];
   const samples = evalRun?.samples ?? [];
   const comparisonMetrics = evalComparison?.metrics ?? [];
   const comparisonSamples = evalComparison?.samples ?? [];
+  const legalMetrics = legalEvalRun?.metrics ?? [];
+  const legalSamples = legalEvalRun?.samples ?? [];
 
   return (
     <div className="flex-1 bg-[#fbfbfc] p-4">
-      <Panel title="Evals" icon={IconGauge}>
+      <Panel title="Evals" icon={IconGauge} spacious>
+        <div className="mb-5 flex flex-col gap-2">
+          <h2 className="text-2xl font-semibold">Domain eval gates</h2>
+          <p className="text-sm text-muted">
+            Procurement checks extraction and supplier matching; Legal checks retrieval and citation grounding.
+          </p>
+        </div>
+        <div className="mb-6 rounded-[18px] border border-line bg-panel p-4">
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold">Procurement extraction and action gate</p>
+              <p className="mt-1 text-xs text-muted">TED XML baseline, supplier catalogue match, and fake-provider comparison.</p>
+            </div>
+            <span className={`w-fit rounded px-2 py-1 text-xs font-medium ${evalRun?.status === "passed" ? "bg-[#eefbf5] text-success" : "bg-[#fff8f2] text-warning"}`}>
+              {evalRun?.status ?? "pending"}
+            </span>
+          </div>
         <div className="mb-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
           <Metric label="Status" value={evalRun?.status ?? "loading"} />
           <Metric label="Samples" value={`${samples.length} TED notices`} />
@@ -1943,9 +2027,78 @@ function EvalsView({
                 <span className="hidden text-muted md:block">{sample.evidence_count} snippets</span>
                 <span className={sample.passed ? "text-success" : "text-warning"}>
                   {sample.passed ? "passed" : "needs attention"}
+                  {sample.supplier_match_passed === true ? " + supplier match" : ""}
                 </span>
               </div>
             ))}
+          </div>
+        </div>
+        </div>
+
+        <div className="rounded-[18px] border border-line bg-panel p-4">
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold">Legal retrieval and citation gate</p>
+              <p className="mt-1 text-xs text-muted">
+                Small committed Swiss case-law corpus with deterministic lexical retrieval.
+              </p>
+            </div>
+            <span className={`w-fit rounded px-2 py-1 text-xs font-medium ${legalEvalRun?.status === "passed" ? "bg-[#eefbf5] text-success" : "bg-[#fff8f2] text-warning"}`}>
+              {legalEvalRun?.status ?? "pending"}
+            </span>
+          </div>
+          <div className="mb-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
+            {legalMetrics.map((metric) => (
+              <div key={metric.name} className="rounded-2xl border border-line bg-[#fbfcfe] p-4">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="font-medium">{metric.name.replaceAll("_", " ")}</span>
+                  <span className={metric.passed ? "text-success" : "text-warning"}>
+                    {metric.passed ? "pass" : "fail"}
+                  </span>
+                </div>
+                <p className="text-sm text-muted">
+                  {metric.value} / threshold {metric.threshold}
+                </p>
+              </div>
+            ))}
+            {legalMetrics.length === 0 ? <Metric label="Legal eval" value="loading" /> : null}
+          </div>
+          <div className="overflow-hidden rounded-2xl border border-line">
+            <div className="grid grid-cols-[1.2fr_100px_100px_1.4fr] gap-3 bg-[#f8f9fb] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">
+              <span>Query</span>
+              <span>P@3</span>
+              <span>R@3</span>
+              <span>Top retrieved cases</span>
+            </div>
+            <div className="divide-y divide-line">
+              {legalSamples.map((sample) => (
+                <div
+                  key={sample.query_id}
+                  className="grid grid-cols-[1.2fr_100px_100px_1.4fr] gap-3 bg-panel px-4 py-4 text-sm"
+                >
+                  <span>
+                    <span className="block font-medium">{sample.query}</span>
+                    <span className="mt-1 block text-xs text-muted">{sample.query_id}</span>
+                  </span>
+                  <span className={sample.passed ? "font-semibold text-success" : "font-semibold text-warning"}>
+                    {sample.precision_at_3}
+                  </span>
+                  <span className={sample.passed ? "font-semibold text-success" : "font-semibold text-warning"}>
+                    {sample.recall_at_3}
+                  </span>
+                  <span className="flex flex-wrap gap-2">
+                    {sample.retrieved_cases.map((item) => (
+                      <span
+                        key={`${sample.query_id}-${item.case_id}`}
+                        className={`rounded px-2 py-1 text-xs font-medium ${item.relevant ? "bg-[#eefbf5] text-success" : "bg-[#f6f8fb] text-muted"}`}
+                      >
+                        {item.case_id} {item.relevant ? "relevant" : "context"}
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </Panel>
@@ -2045,6 +2198,15 @@ function WorkflowTimeline({ steps }: { steps: WorkflowStep[] }) {
 
 function pickTitle(title: Record<string, string>) {
   return title.FRA ?? title.DEU ?? Object.values(title)[0] ?? "Untitled position";
+}
+
+function topSupplierMatch(display: ProcurementDisplay | null) {
+  const matches = (display?.lot_reviews ?? []).flatMap((review) => review.supplier_matches ?? []);
+  return [...matches].sort((a, b) => b.score - a.score)[0] ?? null;
+}
+
+function shortSupplierName(name: string) {
+  return name.replace("Alpine Grid Services AG", "Alpine Grid").replace("Helvetic Insulator Works", "Helvetic Insulators");
 }
 
 function formatDate(value: string) {
@@ -2150,6 +2312,26 @@ function Metric({ label, value }: { label: string; value: string }) {
     <div className="rounded-2xl border border-line bg-panel p-3">
       <p className="text-xs text-muted">{label}</p>
       <p className="mt-1 text-sm font-semibold">{value}</p>
+    </div>
+  );
+}
+
+function TraceExport({ traceUrl }: { traceUrl?: string | null }) {
+  return (
+    <div className="rounded-2xl border border-line bg-panel p-3">
+      <p className="text-xs text-muted">Trace export</p>
+      {traceUrl ? (
+        <a
+          className="mt-1 block text-sm font-semibold text-accent underline-offset-4 hover:underline"
+          href={traceUrl}
+          rel="noreferrer"
+          target="_blank"
+        >
+          Open Langfuse trace
+        </a>
+      ) : (
+        <p className="mt-1 text-sm font-semibold">Local trace only</p>
+      )}
     </div>
   );
 }

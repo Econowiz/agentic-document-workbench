@@ -73,7 +73,7 @@ Why: keeps relational records, embeddings, audit-linked chunks, and workflow che
 
 ## 2026-05-16: Langfuse for observability
 
-Use Langfuse for traces and scores. Self-hostable, EU cloud region available, open source.
+Use optional Langfuse export for traces and scores. Self-hostable, EU cloud region available, open source. The no-key demo keeps local trace/audit output and uses a no-op observer unless Langfuse is explicitly enabled.
 
 Why: SCAIT lists Langfuse explicitly. Data-sensitivity argument is real for procurement and legal documents, so self-hosting is a credible interview point. LangSmith is fine in market terms but loses on data-region control. The interview framing is "I chose deliberately based on data sensitivity and deployment constraints," not "Langfuse is always better."
 

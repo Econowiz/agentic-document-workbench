@@ -47,6 +47,20 @@ def test_eval_model_comparison_endpoint_uses_fake_candidate() -> None:
     }
 
 
+def test_legal_retrieval_eval_endpoint() -> None:
+    response = client.get("/api/evals/legal/latest")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "passed"
+    assert {metric["name"] for metric in body["metrics"]} == {
+        "precision_at_3",
+        "recall_at_3",
+        "citation_grounding_rate",
+    }
+    assert body["samples"][0]["retrieved_cases"]
+
+
 def test_eval_model_comparison_endpoint_rejects_unconfigured_gemini(monkeypatch) -> None:
     monkeypatch.setenv("GEMINI_API_SURFACE", "vertex")
     monkeypatch.setenv("GEMINI_PROJECT_ID", "")
@@ -93,6 +107,10 @@ def test_sample_run_endpoint() -> None:
     assert body["extracted_notice"]["display"]["match_score"] == 86
     assert body["extracted_notice"]["display"]["recommended_action"] == "Place bid"
     assert len(body["extracted_notice"]["display"]["lot_reviews"]) == 3
+    first_lot_matches = body["extracted_notice"]["display"]["lot_reviews"][0]["supplier_matches"]
+    assert first_lot_matches[0]["catalogue_ref"] == "GRID-HTLS-001"
+    assert first_lot_matches[0]["supplier_name"] == "Alpine Grid Services AG"
+    assert body["trace_url"] is None
     assert [lot["id"] for lot in body["extracted_notice"]["lots"]] == [
         "LOT-0001",
         "LOT-0002",

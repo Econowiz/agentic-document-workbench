@@ -26,6 +26,7 @@ class RunRepository:
         record.current_step = run.current_step
         record.document_title = run.document_title
         record.operator_name = run.operator_name
+        record.trace_url = run.trace_url
         record.document = run.document.model_dump(mode="json")
         record.workflow_steps = [step.model_dump(mode="json") for step in run.workflow_steps]
         record.extracted_notice = run.extracted_notice.model_dump(mode="json")
@@ -87,6 +88,7 @@ class RunRepository:
                 "current_step": record.current_step,
                 "document_title": record.document_title,
                 "operator_name": record.operator_name,
+                "trace_url": record.trace_url,
                 "document": record.document,
                 "workflow_steps": record.workflow_steps,
                 "extracted_notice": record.extracted_notice,

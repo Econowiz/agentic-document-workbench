@@ -7,7 +7,9 @@ from xml.etree import ElementTree
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.domains.procurement.fixtures import build_ted_143002_notice_payload
 from app.domains.procurement.parser import REPO_ROOT
+from app.domains.procurement.schemas import ProcurementNotice
 
 if TYPE_CHECKING:
     from app.core.model_provider import ModelProvider
@@ -43,6 +45,7 @@ class EvalSampleResult(BaseModel):
     deadline_match: bool
     notice_type_match: bool
     evidence_count: int
+    supplier_match_passed: bool | None = None
     passed: bool
 
 
@@ -119,6 +122,7 @@ def run_procurement_evals(gold_path: Path = GOLD_LABELS_PATH) -> EvalRun:
     schema_validity = sum(1 for item in samples if item.passed) / sample_count
     completeness = sum(item.required_field_completeness for item in samples) / sample_count
     min_evidence_count = min((item.evidence_count for item in samples), default=0)
+    supplier_match_score = _supplier_match_score()
     metrics = [
         EvalMetric(
             name="schema_validity",
@@ -137,6 +141,12 @@ def run_procurement_evals(gold_path: Path = GOLD_LABELS_PATH) -> EvalRun:
             value=float(min_evidence_count),
             threshold=2.0,
             passed=min_evidence_count >= 2,
+        ),
+        EvalMetric(
+            name="supplier_top_match",
+            value=supplier_match_score,
+            threshold=1.0,
+            passed=supplier_match_score >= 1.0,
         ),
     ]
     status = "passed" if all(metric.passed for metric in metrics) else "failed"
@@ -265,12 +275,14 @@ def _evaluate_sample(gold: dict[str, Any]) -> EvalSampleResult:
     notice_type_match = actual.notice_type == gold.get("notice_type")
     lot_count_actual = actual.lot_count
     evidence_count = actual.evidence_count
+    supplier_match_passed = _sample_supplier_match_passed(gold["publication_number"])
     passed = (
         completeness >= 0.9
         and deadline_match
         and notice_type_match
         and lot_count_actual == gold["lot_count"]
         and evidence_count >= 2
+        and (supplier_match_passed is not False)
     )
     return EvalSampleResult(
         publication_number=gold["publication_number"],
@@ -282,6 +294,7 @@ def _evaluate_sample(gold: dict[str, Any]) -> EvalSampleResult:
         deadline_match=deadline_match,
         notice_type_match=notice_type_match,
         evidence_count=evidence_count,
+        supplier_match_passed=supplier_match_passed,
         passed=passed,
     )
 
@@ -336,6 +349,30 @@ def _deadline_matches(gold: dict[str, Any], actual: dict[str, Any]) -> bool:
     if gold["notice_type"] != "call":
         return gold.get("deadline_date") is None and actual.get("deadline_date") is None
     return actual.get("deadline_date") == gold.get("deadline_date")
+
+
+def _supplier_match_score() -> float:
+    return 1.0 if _sample_supplier_match_passed("143002-2026") else 0.0
+
+
+def _sample_supplier_match_passed(publication_number: str) -> bool | None:
+    if publication_number != "143002-2026":
+        return None
+    notice = ProcurementNotice.model_validate(build_ted_143002_notice_payload())
+    expected_top_matches = {
+        "LOT-0001": "GRID-HTLS-001",
+        "LOT-0002": "GRID-HTLS-001",
+        "LOT-0003": "GRID-ISO-002",
+    }
+    actual_top_matches = {
+        review.lot_id: review.supplier_matches[0].catalogue_ref
+        for review in notice.display.lot_reviews
+        if review.supplier_matches
+    }
+    return all(
+        actual_top_matches.get(lot_id) == expected_ref
+        for lot_id, expected_ref in expected_top_matches.items()
+    )
 
 
 def _required_xml_text(value: str | None, label: str) -> str:

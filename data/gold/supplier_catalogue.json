@@ -1,0 +1,77 @@
+{
+  "catalogue_version": "demo-supplier-catalogue-v1",
+  "entries": [
+    {
+      "catalogue_ref": "GRID-HTLS-001",
+      "supplier_name": "Alpine Grid Services AG",
+      "product_label": "HTLS overhead-line installation crew",
+      "cpv_codes": ["45232210"],
+      "categories": ["high-voltage line works", "grid-line construction"],
+      "keywords": ["htls", "montage", "cordes", "leiterseile", "overhead", "line", "ligne", "aerienne", "freileitung", "pylone", "mast", "triphon"]
+    },
+    {
+      "catalogue_ref": "GRID-ISO-002",
+      "supplier_name": "Helvetic Insulator Works",
+      "product_label": "Insulator-chain replacement package",
+      "cpv_codes": ["45232210"],
+      "categories": ["high-voltage line works", "maintenance"],
+      "keywords": ["isolateurs", "isolatorenketten", "remplacement", "ersatz", "replacement", "chaines", "ketten", "muehleberg", "botterens"]
+    },
+    {
+      "catalogue_ref": "GRID-CIV-003",
+      "supplier_name": "Rhone Civil Engineering SA",
+      "product_label": "Cable trench and foundation civil works",
+      "cpv_codes": ["45232000", "45233120"],
+      "categories": ["civil works", "foundations"],
+      "keywords": ["trench", "foundation", "cable", "civil", "excavation", "road", "ouvrage"]
+    },
+    {
+      "catalogue_ref": "GRID-SUB-004",
+      "supplier_name": "Swiss Substation Systems GmbH",
+      "product_label": "Substation maintenance and switching equipment",
+      "cpv_codes": ["50532000", "45315400"],
+      "categories": ["substation", "electrical maintenance"],
+      "keywords": ["substation", "poste", "unterwerk", "switchgear", "maintenance", "transformer"]
+    },
+    {
+      "catalogue_ref": "GRID-SAF-005",
+      "supplier_name": "Aare Safety Services",
+      "product_label": "High-voltage site safety and access planning",
+      "cpv_codes": ["71317210"],
+      "categories": ["safety", "planning"],
+      "keywords": ["safety", "access", "restricted", "site", "planning", "coordination"]
+    },
+    {
+      "catalogue_ref": "BUILD-FACADE-006",
+      "supplier_name": "Bern Facade Systems",
+      "product_label": "Window and facade installation",
+      "cpv_codes": ["45421146"],
+      "categories": ["building envelope"],
+      "keywords": ["window", "fenster", "facade", "fassade", "installation"]
+    },
+    {
+      "catalogue_ref": "ROAD-PAVE-007",
+      "supplier_name": "Ticino Roadworks SA",
+      "product_label": "Road paving and asphalt works",
+      "cpv_codes": ["45233120"],
+      "categories": ["road works"],
+      "keywords": ["road", "asphalt", "paving", "strada", "route"]
+    },
+    {
+      "catalogue_ref": "CONC-STRUCT-008",
+      "supplier_name": "Limmat Concrete AG",
+      "product_label": "Concrete structure repair works",
+      "cpv_codes": ["45262310", "45262330"],
+      "categories": ["concrete works"],
+      "keywords": ["concrete", "beton", "calcestruzzo", "repair", "structure"]
+    },
+    {
+      "catalogue_ref": "DOC-COMP-009",
+      "supplier_name": "ProcureDoc Compliance GmbH",
+      "product_label": "Tender document compliance review",
+      "cpv_codes": ["79100000"],
+      "categories": ["legal review"],
+      "keywords": ["tender", "documents", "compliance", "submission", "review"]
+    }
+  ]
+}

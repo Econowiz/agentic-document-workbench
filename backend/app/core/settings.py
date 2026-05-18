@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     demo_operator_name: str = "Demo Operator"
     upload_storage_dir: str = "data/uploads"
     max_upload_bytes: int = 10 * 1024 * 1024
+    langfuse_enabled: bool = False
+    langfuse_host: str | None = None
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
     cors_origins: list[str] = Field(
         default_factory=lambda: [
             "http://localhost:5173",

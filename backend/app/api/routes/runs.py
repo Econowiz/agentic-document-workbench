@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.core.model_provider import get_model_provider
+from app.core.observability import get_observer
 from app.core.settings import get_settings
 from app.core.uploads import store_pdf_upload
 from app.domains.runs import (
@@ -31,6 +32,7 @@ async def sample_run(session: Session = Depends(get_session)) -> DemoRun:
     settings = get_settings()
     provider = get_model_provider(settings.model_provider, settings=settings)
     run = await build_demo_run(provider=provider, operator_name=settings.demo_operator_name)
+    run = attach_observability(run, settings, ["parse", "extract", "validate", "review.pending"])
     return RunRepository(session).upsert_run(run)
 
 
@@ -39,6 +41,7 @@ async def legal_sample_run(session: Session = Depends(get_session)) -> DemoRun:
     settings = get_settings()
     provider = get_model_provider(settings.model_provider, settings=settings)
     run = await build_legal_demo_run(provider=provider, operator_name=settings.demo_operator_name)
+    run = attach_observability(run, settings, ["legal.parse", "legal.citations", "legal.research_packet"])
     return RunRepository(session).upsert_run(run)
 
 
@@ -52,6 +55,7 @@ async def create_run(session: Session = Depends(get_session)) -> DemoRun:
     settings = get_settings()
     provider = get_model_provider(settings.model_provider, settings=settings)
     run = await build_new_demo_run(provider=provider, operator_name=settings.demo_operator_name)
+    run = attach_observability(run, settings, ["parse", "extract", "validate", "review.pending"])
     return RunRepository(session).upsert_run(run)
 
 
@@ -60,6 +64,7 @@ async def create_legal_run(session: Session = Depends(get_session)) -> DemoRun:
     settings = get_settings()
     provider = get_model_provider(settings.model_provider, settings=settings)
     run = await build_new_legal_demo_run(provider=provider, operator_name=settings.demo_operator_name)
+    run = attach_observability(run, settings, ["legal.parse", "legal.citations", "legal.research_packet"])
     return RunRepository(session).upsert_run(run)
 
 
@@ -83,6 +88,7 @@ async def upload_run(
         source_path=source_path,
         run_id=run_id,
     )
+    run = attach_observability(run, settings, ["upload", "parse", "extract", "validate", "review.pending"])
     return RunRepository(session).upsert_run(run)
 
 
@@ -104,6 +110,7 @@ def apply_correction(
         correction=correction,
         actor=settings.demo_operator_name,
     )
+    corrected = attach_observability(corrected, settings, ["human_review.correction_applied"])
     return repository.upsert_run(corrected)
 
 
@@ -122,6 +129,7 @@ def prepare_run_action(
             actor=settings.demo_operator_name,
             transition="prepare",
         )
+        prepared = attach_observability(prepared, settings, ["security_scan", "action.prepare"])
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Run not found") from exc
     except ActionStateError as exc:
@@ -145,6 +153,7 @@ def approve_run_action(
             actor=settings.demo_operator_name,
             transition="approve",
         )
+        approved = attach_observability(approved, settings, ["action.approve"])
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Run not found") from exc
     except ActionStateError as exc:
@@ -168,6 +177,7 @@ def execute_run_action(
             actor=settings.demo_operator_name,
             transition="execute",
         )
+        executed = attach_observability(executed, settings, ["tool.authorization", "action.execute"])
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Run not found") from exc
     except ActionStateError as exc:
@@ -182,3 +192,21 @@ def get_run(run_id: UUID, session: Session = Depends(get_session)) -> DemoRun:
         return RunRepository(session).get_run(str(run_id))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Run not found") from exc
+
+
+def attach_observability(run: DemoRun, settings, event_names: list[str]) -> DemoRun:
+    observer = get_observer(settings)
+    trace_url = observer.trace_url_for(str(run.id))
+    traced_run = run.model_copy(update={"trace_url": trace_url or run.trace_url})
+    for event_name in event_names:
+        observer.record(
+            trace_id=str(run.id),
+            name=event_name,
+            metadata={
+                "domain": run.domain.value,
+                "status": run.status.value,
+                "current_step": run.current_step,
+                "document": run.document.publication_number,
+            },
+        )
+    return traced_run

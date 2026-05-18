@@ -92,6 +92,17 @@ class ValidationMetadata(BaseModel):
     pdf_page_count: int | None
 
 
+class SupplierMatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    catalogue_ref: str
+    supplier_name: str
+    product_label: str
+    score: int = Field(ge=0, le=100)
+    matched_signals: list[str] = Field(min_length=1)
+    reason: str
+
+
 class LotDisplay(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -99,6 +110,7 @@ class LotDisplay(BaseModel):
     review_state: str
     evidence_count: int = Field(ge=0)
     document_access_label: str
+    supplier_matches: list[SupplierMatch] = Field(default_factory=list)
 
 
 class ProcurementDisplay(BaseModel):

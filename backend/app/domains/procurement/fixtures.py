@@ -1,5 +1,7 @@
 from copy import deepcopy
 
+from app.domains.procurement.supplier_matching import attach_supplier_matches_to_display
+
 
 SIMAP_REDIRECT_URL = (
     "https://www.simap.ch/fr/redirect?"
@@ -157,4 +159,4 @@ TED_143002_NOTICE: dict[str, object] = {
 
 
 def build_ted_143002_notice_payload() -> dict[str, object]:
-    return deepcopy(TED_143002_NOTICE)
+    return attach_supplier_matches_to_display(deepcopy(TED_143002_NOTICE))

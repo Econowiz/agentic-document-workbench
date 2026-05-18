@@ -13,21 +13,28 @@ The system is designed for two verticals on one engine:
 - **Procurement** (implemented flagship): SIMAP / OpenTender-style notices to reviewed mock ERP action.
 - **Legal** (implemented narrow vertical): Swiss court decision to grounded research packet with citation-checked precedents.
 
+## Screenshots
+
+![Procurement tender queue](docs/assets/procurement/01-workbench-overview.png)
+
+![Legal case search](docs/assets/legal/01-case-search.png)
+
 ## Status
 
-Vertical 1 is a reviewer-ready procurement MVP. The default demo is no-key and deterministic: start from a tender queue, open the three-lot Swissgrid notice, review positions, choose `Place bid` or `Pass`, prepare a bid packet, submit it for approval, send the idempotent mock ERP handoff, inspect the audit trail, and view evals over three TED samples.
+Vertical 1 is a reviewer-ready procurement MVP. The default demo is no-key and deterministic: start from a tender queue, open the three-lot Swissgrid notice, inspect supplier catalogue matches, review positions, choose `Place bid` or `Pass`, prepare a bid packet, submit it for approval, send the idempotent mock ERP handoff, inspect the audit trail, and view evals over three TED samples.
 
-Vertical 2 is a narrower legal intelligence proof: switch the workbench to Legal, start from `Case Search`, open an OpenCaseLaw-style Swiss Federal Supreme Court decision, read the Regeste-led case view, inspect grounded citations and related precedents, copy a formatted citation, prepare the research packet, and inspect legal audit events on the same run/audit shell.
+Vertical 2 is a narrower legal intelligence proof: switch the workbench to Legal, start from `Case Search`, open an OpenCaseLaw-style Swiss Federal Supreme Court decision, read the Regeste-led case view, inspect grounded citations and related precedents, copy a formatted citation, prepare the research packet, inspect legal audit events, and view a small real retrieval eval over a committed Swiss case-law mini-corpus.
 
-Gemini is wired as an opt-in Vertex AI provider behind the same interface and has a local smoke path, but the public demo, Docker path, and CI stay on `FakeProvider`. Auth, tenanting, real downstream writes, async workers, full legal retrieval evals, and public deployment are intentionally deferred.
+Gemini is wired as an opt-in Vertex AI provider behind the same interface and has a local smoke path. Langfuse tracing is also optional behind environment variables. The public demo, Docker path, and CI stay on `FakeProvider` and local trace/audit output. Auth, tenanting, real downstream writes, async workers, full legal corpus ingestion, and public deployment are intentionally deferred.
 
 ## What this project proves
 
 - Stateful agentic workflow orchestration with retries, branches, and human-in-the-loop.
 - Unstructured documents to typed schemas with field-level evidence.
 - Reliable tool and API calls behind authorization gates and idempotency keys.
-- Evals as a product feature, not an afterthought, with a CI regression gate.
-- Observability and traceability per run.
+- Procurement supplier/product matching with explainable deterministic scores.
+- Evals as a product feature, not an afterthought, with procurement extraction and legal retrieval gates.
+- Observability and traceability per run, with optional Langfuse export.
 - Security boundaries against prompt injection inside uploaded documents.
 
 ## Portfolio Walkthrough

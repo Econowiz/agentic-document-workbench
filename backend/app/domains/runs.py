@@ -55,6 +55,7 @@ class DemoRun(BaseModel):
     current_step: str
     document_title: str
     operator_name: str
+    trace_url: str | None = None
     document: "RunDocument"
     workflow_steps: list["WorkflowStep"]
     extracted_notice: ProcurementNotice | LegalDecision
@@ -158,6 +159,7 @@ async def build_demo_run(
         current_step="review",
         document_title=document_title,
         operator_name=operator_name,
+        trace_url=None,
         document=RunDocument(
             publication_number=publication_number,
             title=document_title,
@@ -260,6 +262,7 @@ async def build_legal_demo_run(
         current_step="research_packet",
         document_title=decision.research_packet.title,
         operator_name=operator_name,
+        trace_url=None,
         document=RunDocument(
             publication_number=decision.case_id,
             title=decision.research_packet.title,

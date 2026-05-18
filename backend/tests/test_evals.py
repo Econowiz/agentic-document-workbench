@@ -1,6 +1,7 @@
 import pytest
 
 from app.core.model_provider import FakeProvider
+from app.domains.legal.evals import run_legal_retrieval_evals
 from app.domains.procurement.evals import (
     EvalPrediction,
     run_model_comparison,
@@ -22,7 +23,10 @@ def test_procurement_evals_cover_three_ted_samples() -> None:
         "schema_validity": True,
         "required_field_completeness": True,
         "evidence_count_per_run": True,
+        "supplier_top_match": True,
     }
+    swissgrid = next(sample for sample in result.samples if sample.publication_number == "143002-2026")
+    assert swissgrid.supplier_match_passed is True
 
 
 def test_eval_predictions_are_extracted_from_ted_xml() -> None:
@@ -66,3 +70,19 @@ async def test_model_comparison_uses_provider_against_xml_baseline() -> None:
         "146139-2026",
     }
     assert all(sample.baseline == sample.candidate for sample in result.samples)
+
+
+def test_legal_retrieval_evals_are_real_and_grounded() -> None:
+    result = run_legal_retrieval_evals()
+
+    assert result.status == "passed"
+    assert {metric.name: metric.passed for metric in result.metrics} == {
+        "precision_at_3": True,
+        "recall_at_3": True,
+        "citation_grounding_rate": True,
+    }
+    assert len(result.samples) == 3
+    procurement_query = next(sample for sample in result.samples if sample.query_id == "q-procurement-scoring")
+    assert procurement_query.precision_at_3 >= 0.6
+    assert procurement_query.recall_at_3 >= 0.8
+    assert "BGer 4A_123/2025" in [case.case_id for case in procurement_query.retrieved_cases]
