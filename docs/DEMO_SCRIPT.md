@@ -22,7 +22,7 @@ Lead with the `Regeste`. This is the legal equivalent of the tender hero numbers
 
 Use the four legal actions: `Find precedents`, `Check citations`, `Prepare research packet`, and `Copy citation`. Open `Citations`, `Evidence`, `Research packet`, `Trace`, and `Audit`. Then return to `Evals` and show the Legal retrieval gate: Precision@3, Recall@3, citation grounding, and query-level expected-vs-retrieved cases. Frame it honestly as a narrow second vertical proving reuse of the same workflow shell, not live OpenCaseLaw retrieval or legal advice.
 
-Close with the boundary: the public demo and CI use `FakeProvider`, so reviewers can run everything without secrets. Gemini is available as an optional local Vertex AI smoke path through Application Default Credentials, and Langfuse tracing is available only when enabled through environment variables. Redis is deliberately reserved as the future async boundary; the reviewer demo remains synchronous and reproducible.
+Close with the boundary: the public demo and CI use `FakeProvider`, so reviewers can run everything without secrets. Gemini is available as an optional local Vertex AI smoke path through Google ADC, and Langfuse tracing is available only when enabled through environment variables. Redis is deliberately reserved as the future async boundary; the reviewer demo remains synchronous and reproducible.
 
 ## Commands
 

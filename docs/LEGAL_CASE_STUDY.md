@@ -29,7 +29,7 @@ The sample is an OpenCaseLaw-style Swiss Federal Supreme Court fixture, `BGer 4A
 
 ## What It Proves
 
-- The same application shell can support a second domain without becoming a generic pipeline viewer.
+- The same workbench shell can support a second domain without becoming a generic pipeline viewer.
 - Legal metadata is represented as a typed schema, not loose prose.
 - The `Regeste` is treated as the thing lawyers read first, while engineering trace moves one layer deeper.
 - Citations are explicitly marked as grounded to evidence snippets.

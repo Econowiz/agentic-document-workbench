@@ -92,13 +92,13 @@ Three states confirmed live (2026-05-16):
 
 1. **Unauthenticated**: notice metadata visible; Unterlagen section shows "To download documents, you must register as a company and log in" + an "Organisation anfragen oder erstellen" button.
 2. **Authenticated + joined to an organisation** (no UID/DUNS yet, 6-month grace period): notice metadata fully visible; Unterlagen section shows "Melden Sie Ihr Interesse an, um Zugang zu allen Dokumenten zu erhalten" + an "Interesse bekunden" button. Clicking it (per tender) unlocks document download and signals interest to the buyer.
-3. **Document discovery on closed tenders**: the Zuschlag (award) publication's Unterlagen section is always "Keine Angabe". Navigating to the original Ausschreibung publication via `/{projectUUID}/{publicationUUID}/past` shows the notice content but with **no Interesse bekunden / download UI** — confirmed on #25668 (Bahyse Installations CV) and #31903 (Bärenmatt Schulhaus Fenster).
+3. **Document discovery on closed tenders**: the Zuschlag (award) publication's Unterlagen section is always "Keine Angabe". Navigating to the original Ausschreibung publication via `/{projectUUID}/{publicationUUID}/past` shows the notice content but with **no Interesse bekunden / download UI** — confirmed on #25668 (Bahyse Installations) and #31903 (Bärenmatt Schulhaus Fenster).
 
 **Operational conclusion**: full dossiers are reachable only on **active** tenders, and only after declaring interest. Closed-tender dossiers are documentation-retired on the new platform.
 
 ### UID / DUNS requirement (natural-person constraint)
 
-To download dossiers, a SIMAP user must belong to an "Organisation". Joining an organisation is straightforward, but completing the registration requires a Swiss **UID** (Unternehmens-Identifikationsnummer) or international DUNS number. A natural person (no registered business) cannot supply these. SIMAP allows a 6-month grace window after organisation creation before deactivating the profile — natural-person access is time-bounded and unsuitable as a durable public-demo dependency.
+To download dossiers, a SIMAP user must belong to an "Organisation". Joining an organisation is straightforward, but completing the registration requires a Swiss **UID** (Unternehmens-Identifikationsnummer) or international DUNS number. Natural-person access is therefore time-bounded and unsuitable as a durable public-demo dependency.
 
 This is the structural reason we use TED for Tier A and limit SIMAP to 1–2 deliberate Tier-B samples.
 
@@ -113,7 +113,7 @@ This is the structural reason we use TED for Tier A and limit SIMAP to 1–2 del
 
 - **Closed SIMAP tenders for dossier access**: documents are retired once the Zuschlag is published; the Ausschreibung sub-publication still renders but without download UI.
 - **Cantonal procurement portals (ZH, AG, SZ, SG, …)**: all explicitly route to simap.ch for publications. The cantonal sites are navigation portals, not separate distribution channels. Confirmed against zh.ch on 2026-05-16.
-- **Stadt Zürich Hochbau "DA Hochbau"**: separate application, also gated. Openly hosts only templates (Wegleitungen, Mustervorlagen), not real bid dossiers.
+- **Stadt Zürich Hochbau "DA Hochbau"**: separate portal, also gated. Openly hosts only templates (Wegleitungen, Mustervorlagen), not real bid dossiers.
 
 ## Implications for the project
 
@@ -124,7 +124,7 @@ This is the structural reason we use TED for Tier A and limit SIMAP to 1–2 del
 
 ## Operational rules
 
-- **Per-tender consent for Interesse bekunden on SIMAP**. No bulk declarations. Each click is preceded by an explicit approval.
+- **Per-tender consent for Interesse bekunden on SIMAP**. No bulk declarations. Each click requires explicit approval.
 - **Per-file consent for downloads** of SIMAP dossiers; files land in `data/samples/` (gitignored).
 - **TED PDFs**: also gitignored by default. Repo stores only source URLs, retrieval dates, and curated text excerpts in `data/samples/INDEX.md`. A future downloader script in `scripts/fetch_ted_samples.py` lets reviewers reproduce the sample set from the URL list.
 - **No redistribution of SIMAP Ausschreibungsunterlagen** — buyer-published documents with implicit terms of use; reference by SIMAP project ID only.

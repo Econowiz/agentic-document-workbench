@@ -51,7 +51,7 @@ Why: bake-off on the 5 Tier-A TED PDFs (see `PARSER_BAKEOFF.md`) showed PyMuPDF 
 
 Build the procurement vertical end to end before extracting shared primitives. Legal vertical follows once the same patterns appear twice. No generic framework first.
 
-Why: the brief is explicit about "specific first, abstraction second". Premature abstraction would produce a plausible-looking framework with no real users and no real failures. The hiring signal is "survives real documents", which only emerges from one deep implementation.
+Why: the brief is explicit about "specific first, abstraction second". Premature abstraction would produce a plausible-looking framework with no real users and no real failures. The strongest proof is surviving real documents, which only emerges from one deep implementation.
 
 ## 2026-05-16: Single repo, two domain packs
 

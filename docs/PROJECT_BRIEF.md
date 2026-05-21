@@ -10,7 +10,7 @@ Build one serious portfolio project, not two separate projects:
 
 > A production-style agentic document workflow system with one deep construction procurement implementation and one credible legal intelligence implementation.
 
-The goal is to demonstrate transferable applied AI engineering without becoming generic. The system should prove that we can turn messy business documents into validated, observable, auditable AI workflows with human approval, evals, and safe tool/API execution.
+The goal is to demonstrate transferable applied AI engineering without becoming generic. The system should prove that messy business documents can become validated, observable, auditable AI workflows with human approval, evals, and safe tool/API execution.
 
 If continuing this work in a new chat, treat this file as the source of truth. Do not restart the strategy discussion unless new research invalidates a core assumption.
 
@@ -27,17 +27,17 @@ The demo should not feel like a chatbot, RAG tutorial, or prompt wrapper. It sho
 This project is designed to demonstrate a broad applied AI capability set:
 
 - Agentic workflow orchestration.
-- Construction procurement AI: Scalera, SCAIT, and related tender/bid automation companies.
-- Enterprise document automation: PEAX-style document processing and SME administration workflows.
-- Legal AI/search: Omnilex, DeepJudge, and Swiss legal retrieval/document intelligence roles.
-- Agentic security/governance: Lakera-style concerns around tool permissions, prompt injection, and auditability.
+- Construction procurement document automation.
+- Enterprise document processing and SME administration workflows.
+- Legal retrieval and document intelligence.
+- Agentic security and governance around tool permissions, prompt injection, and auditability.
 
 Important distinction:
 
-- Named tools such as Langfuse, LangSmith, LangGraph, Claude, FastAPI, pgvector, Qdrant, or Azure are useful market signals, but they are not the market need.
-- The durable market need is production-grade AI engineering: reliable workflow automation, retrieval over domain data, evaluation, observability, security, backend integration, human oversight, and measurable business impact.
+- Named tools such as Langfuse, LangSmith, LangGraph, Claude, FastAPI, pgvector, Qdrant, or Azure are useful implementation signals, but they are not the product need.
+- The durable product need is production-grade AI engineering: reliable workflow automation, retrieval over domain data, evaluation, observability, security, backend integration, human oversight, and measurable business impact.
 - The project should therefore optimize for transferable capabilities first and tool familiarity second.
-- In interviews, frame tools as deliberate choices made under constraints, not as the reason the project is valuable.
+- Frame tools as deliberate choices made under constraints, not as the reason the project is valuable.
 
 Common signals to prove:
 
@@ -138,7 +138,7 @@ PDF/document parsing:
 Deployment:
 
 - Local Docker Compose is required.
-- A live demo URL is strongly preferred for systems.
+- A live demo URL is strongly preferred for external review.
 - Prefer a low-friction deployment target such as Google Cloud Run, Railway, Render, or Fly.io.
 - Decide the initial deployment target before finalizing Docker Compose and environment config.
 - Do not let deployment concerns distort the core architecture; keep services boring and portable.
@@ -157,7 +157,7 @@ Model/provider:
 - Do not hardcode one vendor.
 - Implement a provider interface.
 - Include at least one working provider adapter.
-- Claude support is valuable for Swiss-market relevance, but OpenAI support is also acceptable.
+- A second paid provider is optional and should be added only when a concrete evaluation or portability need justifies it.
 - Secrets must come from environment variables or Doppler, never source code.
 
 ## Repository Shape
@@ -611,11 +611,11 @@ docs/EVALS.md:
 - Regression policy.
 - Known limitations.
 
-## Application Positioning
+## Domain Positioning
 
 Use the same project with different entry points.
 
-Procurement/construction roles:
+Procurement and construction:
 
 Lead with:
 
@@ -630,7 +630,7 @@ Emphasize:
 - Eval against partial ground truth and curated gold labels.
 - Reliability and retries.
 
-Legal AI roles:
+Legal AI:
 
 Lead with:
 
@@ -645,7 +645,7 @@ Emphasize:
 - Case metadata extraction.
 - Hallucination/citation checks.
 
-Enterprise document automation roles:
+Enterprise document automation:
 
 Lead with:
 
@@ -802,7 +802,6 @@ Mitigation:
 Implementation and data references checked during planning:
 
 - Scalera company/product pages: https://www.scalera.ai/en and https://www.scalera.ai/en/ueber-uns
-- DeepJudge careers: https://www.deepjudge.ai/careers
 - OpenTender/OCDS Switzerland registry: https://data.open-contracting.org/en/publication/91
 - OpenCaseLaw methodology: https://opencaselaw.ch/methodology.html
 - OpenCaseLaw MCP/API access: https://opencaselaw.ch/mcp/

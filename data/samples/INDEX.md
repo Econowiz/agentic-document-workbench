@@ -1,6 +1,6 @@
 # Sample Document Index
 
-Two tiers per `docs/DATA_ACCESS.md`. Tier-A samples come from TED (public, redistributable but kept gitignored for repo hygiene). Tier-B samples come from SIMAP (gated, not redistributable; per-tender consent recorded in `log.md`).
+Two tiers per `docs/DATA_ACCESS.md`. Tier-A samples come from TED (public, redistributable but kept gitignored for repo hygiene). Tier-B samples come from SIMAP (gated, not redistributable; per-tender consent recorded in local notes).
 
 Reviewers reproduce the Tier-A set with:
 
@@ -46,5 +46,5 @@ Full structural notes per publication number are in [`INSPECTION.md`](INSPECTION
 ## Notes
 
 - TED PDFs and XMLs are gitignored — see `.gitignore`. The downloader script populates `data/samples/ted/` locally on demand.
-- SIMAP dossiers stay in `data/samples/simap/` (also gitignored). Each entry must reference an explicit per-tender consent timestamp from `log.md`.
+- SIMAP dossiers stay in `data/samples/simap/` (also gitignored). Each entry must reference an explicit per-tender consent timestamp in local notes.
 - Do not commit binary PDFs / ZIPs / DOCX / XLSX to git, regardless of tier.
